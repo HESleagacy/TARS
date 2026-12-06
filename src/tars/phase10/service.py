@@ -99,6 +99,7 @@ class LearningService:
                     dry_run=request.dry_run,
                 )
             except Exception as exc:
+                await self._repository.recover()
                 logger.error("Failed to create learning run: %s", exc)
                 return self._failed_response(
                     run_id=run_id,
@@ -204,21 +205,10 @@ class LearningService:
                 else:
                     # Persist candidate
                     try:
-                        cand_id, is_new = await self._repository.upsert_candidate(
+                        cand_id, is_new = await self._repository.persist_candidate_for_run(
+                            run_id=run_id,
                             candidate=candidate,
                             evidence_items=pattern_evidence,
-                        )
-
-                        action = (
-                            RunCandidateAction.PROPOSED
-                            if is_new
-                            else RunCandidateAction.UPDATED
-                        )
-
-                        await self._repository.link_candidate_to_run(
-                            run_id=run_id,
-                            candidate_id=cand_id,
-                            action=action,
                         )
 
                         if is_new:
@@ -229,6 +219,7 @@ class LearningService:
                         candidate_ids.append(cand_id)
 
                     except Exception as exc:
+                        await self._repository.recover()
                         logger.error(
                             "Failed to persist candidate '%s': %s",
                             candidate.candidate_id,
@@ -277,6 +268,7 @@ class LearningService:
 
             if not request.dry_run:
                 try:
+                    await self._repository.recover()
                     await self._repository.fail_run(
                         run_id=run_id,
                         error_code="RUN_FAILED",

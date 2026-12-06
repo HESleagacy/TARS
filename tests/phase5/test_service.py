@@ -34,12 +34,9 @@ from .conftest import (
 @pytest_asyncio.fixture
 async def service_components():
     """Create service with fake provider and real Redis (DB 15)."""
-    import socket
-    try:
-        with socket.create_connection(("localhost", 6379), timeout=2.0):
-            pass
-    except OSError:
-        pytest.skip("Redis not available on localhost:6379")
+    from tests.infrastructure import redis_available
+    if not redis_available():
+        pytest.skip("Test Redis is unavailable")
 
     store = ReasoningStore(redis_url=_TEST_REDIS_URL)
     await store.connect()

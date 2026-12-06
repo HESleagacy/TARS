@@ -18,11 +18,11 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 cd "$PROJECT_DIR"
 
-HOST="${LEARNING_API_HOST:-0.0.0.0}"
+HOST="${LEARNING_API_HOST:-127.0.0.1}"
 PORT="${LEARNING_API_PORT:-8007}"
 
 echo "Starting Phase 10 Learning API on ${HOST}:${PORT}"
-echo "Learning version: ${LEARNING_VERSION:-phase10.v1}"
+echo "Learning version: ${LEARNING_VERSION:-phase10.v2}"
 
 PYTHONPATH=src exec uvicorn tars.phase10.api:app \
     --host "$HOST" \

@@ -65,15 +65,15 @@ class PhoenixSettings:
 
     def __init__(self) -> None:
         # Parse content mode with safe fallback
-        raw_mode = os.getenv("PHOENIX_CONTENT_MODE", "full").lower()
+        raw_mode = os.getenv("PHOENIX_CONTENT_MODE", "metadata").lower()
         try:
             self.CONTENT_MODE = ContentMode(raw_mode)
         except ValueError:
             logger.warning(
-                "Invalid PHOENIX_CONTENT_MODE '%s'; falling back to 'full'",
+                "Invalid PHOENIX_CONTENT_MODE '%s'; falling back to 'metadata'",
                 raw_mode,
             )
-            self.CONTENT_MODE = ContentMode.FULL
+            self.CONTENT_MODE = ContentMode.METADATA
 
         # Parse export timeout
         try:

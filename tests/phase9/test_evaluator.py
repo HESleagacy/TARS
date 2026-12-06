@@ -281,7 +281,7 @@ class TestConsistencyScoring:
         """All similar cases with high scores should give high consistency."""
         reasoning = make_reasoning()
         similar = [
-            {"root_cause_score": 1.0, "recommendation_score": 1.0}
+            {"root_cause": reasoning["root_cause"], "recommendation": reasoning["recommendation"]}
             for _ in range(5)
         ]
         metric = evaluator.score_consistency(reasoning, similar)
@@ -293,7 +293,7 @@ class TestConsistencyScoring:
         """All similar cases with low scores should give low consistency."""
         reasoning = make_reasoning()
         similar = [
-            {"root_cause_score": 0.0, "recommendation_score": 0.0}
+            {"root_cause": "power_instability", "recommendation": "conserve_battery"}
             for _ in range(5)
         ]
         metric = evaluator.score_consistency(reasoning, similar)
@@ -304,9 +304,9 @@ class TestConsistencyScoring:
         """Mixed scores should give partial consistency."""
         reasoning = make_reasoning()
         similar = [
-            {"root_cause_score": 1.0, "recommendation_score": 1.0},
-            {"root_cause_score": 0.0, "recommendation_score": 0.0},
-            {"root_cause_score": 1.0, "recommendation_score": 0.5},
+            {"root_cause": reasoning["root_cause"], "recommendation": reasoning["recommendation"]},
+            {"root_cause": "power_instability", "recommendation": "conserve_battery"},
+            {"root_cause": reasoning["root_cause"], "recommendation": "increase_monitoring"},
         ]
         metric = evaluator.score_consistency(reasoning, similar)
         assert metric.score is not None

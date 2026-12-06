@@ -1,13 +1,13 @@
 """
 Reasoning Providers
 ====================
-Production Gemini provider and deterministic fake provider for tests.
+Production Groq provider and deterministic fake provider for tests.
 
 The provider boundary enforces structured output validation before
 any result is returned to the service layer.
 
 Phase 6 tracing:
-The provider creates a ``gemini.generate`` child span under the current
+The provider creates a ``groq.generate`` child span under the current
 trace context. It captures model name, prompt version, bounded prompt
 (in full content mode), structured response, and token usage when
 available. Tracing is best-effort and never changes return values or
@@ -20,17 +20,15 @@ import json
 import logging
 from typing import Any
 
-from google.adk.agents import Agent
-from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
-from google.genai import types as genai_types
+import httpx
+from tars.common.security import redact_secrets
 
 from opentelemetry import trace
 from opentelemetry.trace import StatusCode
 
 from .config import settings
 from .models import ReasoningAnalysis
-from .prompts import PROMPT_VERSION, build_incident_prompt
+from .prompts import PROMPT_VERSION, SYSTEM_INSTRUCTION, build_incident_prompt
 
 logger = logging.getLogger("phase5.provider")
 
@@ -63,31 +61,32 @@ def _get_config():
 
 
 # ============================================================================
-# Production Gemini Provider (via Google ADK)
+# Production Groq Provider (OpenAI-compatible HTTP)
 # ============================================================================
 
-class GeminiReasoningProvider:
+class GroqReasoningProvider:
     """
-    Production reasoning provider using Google ADK and Gemini.
+    Production reasoning provider using Groq's HTTP API.
 
-    Invokes the ADK agent with a bounded incident prompt and
+    Sends a bounded incident prompt and
     validates the structured JSON response.
     """
 
-    def __init__(self, agent: Agent) -> None:
-        self._agent = agent
-        self._session_service = InMemorySessionService()
+    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
+        self._transport = transport
 
     @property
     def model_name(self) -> str:
-        """Return the Gemini model identifier."""
-        return settings.GEMINI_MODEL
+        """Return the configured Groq model identifier."""
+        return settings.GROQ_MODEL
 
     def is_configured(self) -> bool:
-        """Return True if a Gemini API key is set."""
-        return bool(settings.GEMINI_API_KEY)
+        """Return True if a Groq API key is set."""
+        return bool(settings.GROQ_API_KEY)
 
-    async def analyze(self, incident: dict[str, Any]) -> ReasoningAnalysis:
+    async def analyze(
+        self, incident: dict[str, Any], *, prompt: str | None = None,
+    ) -> ReasoningAnalysis:
         """
         Produce a root-cause analysis for a single Phase 4 incident.
 
@@ -103,8 +102,7 @@ class GeminiReasoningProvider:
         """
         if not self.is_configured():
             raise RuntimeError(
-                "Gemini provider is not configured. "
-                "Set GEMINI_API_KEY environment variable."
+                "Groq provider is not configured. Set GROQ_API_KEY."
             )
 
         tracer = _get_tracer()
@@ -114,116 +112,93 @@ class GeminiReasoningProvider:
         # Build span attributes
         span_attrs = {}
         if attrs is not None:
-            span_attrs = attrs.gemini_attributes(
+            span_attrs = attrs.llm_attributes(
                 model_name=self.model_name,
                 prompt_version=PROMPT_VERSION,
             )
 
         span_name = (
-            attrs.SPAN_GEMINI_GENERATE
+            attrs.SPAN_LLM_GENERATE
             if attrs is not None
-            else "gemini.generate"
+            else "groq.generate"
         )
 
         with tracer.start_as_current_span(
             span_name,
             attributes=span_attrs,
-        ) as gemini_span:
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as llm_span:
             try:
-                return await self._invoke_gemini(
+                return await self._invoke_groq(
                     incident=incident,
-                    gemini_span=gemini_span,
+                    llm_span=llm_span,
                     attrs=attrs,
                     cfg=cfg,
+                    prompt=prompt,
                 )
             except Exception as exc:
-                gemini_span.set_status(StatusCode.ERROR, str(exc))
-                gemini_span.record_exception(exc)
+                llm_span.set_status(StatusCode.ERROR, redact_secrets(str(exc)))
                 raise
 
-    async def _invoke_gemini(
+    async def _invoke_groq(
         self,
         *,
         incident: dict[str, Any],
-        gemini_span: trace.Span,
+        llm_span: trace.Span,
         attrs: Any,
         cfg: Any,
+        prompt: str | None = None,
     ) -> ReasoningAnalysis:
         """
-        Internal Gemini invocation with tracing instrumentation.
+        Internal Groq invocation with tracing instrumentation.
         """
-        prompt = build_incident_prompt(incident)
+        prompt = prompt if prompt is not None else build_incident_prompt(incident)
 
         # Capture bounded prompt in full content mode
         capture_content = cfg is not None and cfg.capture_content
         if capture_content and attrs is not None:
-            gemini_span.set_attribute(attrs.OI_INPUT_VALUE, prompt)
-            gemini_span.set_attribute(attrs.OI_INPUT_MIME_TYPE, "text/plain")
-
-        # Create a unique session for this analysis.
-        # Each session is deleted after use to prevent memory accumulation.
-        incident_id = incident.get("incident_id", "unknown")
-        user_id = "phase5_reasoning"
-        session = await self._session_service.create_session(
-            app_name="tars_incident_analyst",
-            user_id=user_id,
-        )
-
-        runner = Runner(
-            agent=self._agent,
-            app_name="tars_incident_analyst",
-            session_service=self._session_service,
-        )
-
-        # Send the prompt and collect the response
-        user_content = genai_types.Content(
-            role="user",
-            parts=[genai_types.Part.from_text(text=prompt)],
-        )
+            llm_span.set_attribute(attrs.OI_INPUT_VALUE, redact_secrets(prompt)[:16000])
+            llm_span.set_attribute(attrs.OI_INPUT_MIME_TYPE, "text/plain")
 
         try:
-            response_text = ""
-            async for event in runner.run_async(
-                user_id=session.user_id,
-                session_id=session.id,
-                new_message=user_content,
-            ):
-                if event.is_final_response():
-                    if (
-                        event.content
-                        and event.content.parts
-                    ):
-                        response_text = event.content.parts[0].text or ""
-        finally:
-            # Clean up the session to prevent memory accumulation
-            try:
-                await self._session_service.delete_session(
-                    app_name="tars_incident_analyst",
-                    user_id=user_id,
-                    session_id=session.id,
+            async with httpx.AsyncClient(
+                timeout=settings.GROQ_TIMEOUT_SECONDS, transport=self._transport,
+            ) as client:
+                response = await client.post(
+                    f"{settings.GROQ_BASE_URL.rstrip('/')}/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
+                    json={
+                        "model": self.model_name,
+                        "temperature": settings.GROQ_TEMPERATURE,
+                        "max_tokens": settings.GROQ_MAX_TOKENS,
+                        "response_format": {"type": "json_object"},
+                        "messages": [
+                            {"role": "system", "content": SYSTEM_INSTRUCTION + "\nReturn one JSON object."},
+                            {"role": "user", "content": redact_secrets(prompt)},
+                        ],
+                    },
                 )
-            except Exception as cleanup_exc:
-                logger.debug(
-                    "Session cleanup failed for incident '%s': %s",
-                    incident_id,
-                    cleanup_exc,
-                )
-
+                response.raise_for_status()
+                choice = response.json()["choices"][0]
+                if choice.get("finish_reason") == "length":
+                    raise ValueError("Groq output exceeded the token limit")
+                response_text = choice["message"]["content"]
+        except httpx.HTTPStatusError as exc:
+            raise RuntimeError(f"Groq request failed (HTTP {exc.response.status_code})") from None
+        except httpx.RequestError:
+            raise RuntimeError("Groq request timed out or was unreachable") from None
+        except (KeyError, IndexError, TypeError):
+            raise ValueError("Groq returned an invalid completion envelope") from None
         if not response_text:
-            raise ValueError("Gemini returned an empty response")
-
-        logger.debug(
-            "Gemini raw response for incident '%s': %s",
-            incident_id,
-            response_text[:500],
-        )
+            raise ValueError("Groq returned an empty response")
 
         # Capture structured response in full content mode
         if capture_content and attrs is not None:
-            gemini_span.set_attribute(
-                attrs.OI_OUTPUT_VALUE, response_text
+            llm_span.set_attribute(
+                attrs.OI_OUTPUT_VALUE, redact_secrets(response_text)[:16000]
             )
-            gemini_span.set_attribute(
+            llm_span.set_attribute(
                 attrs.OI_OUTPUT_MIME_TYPE, "application/json"
             )
 
@@ -232,7 +207,7 @@ class GeminiReasoningProvider:
             raw = json.loads(response_text)
         except json.JSONDecodeError as exc:
             raise ValueError(
-                f"Gemini response is not valid JSON: {exc}"
+                "Groq response is not valid JSON"
             ) from exc
 
         # Validate through Pydantic model
@@ -290,7 +265,9 @@ class FakeReasoningProvider:
     def is_configured(self) -> bool:
         return self._configured
 
-    async def analyze(self, incident: dict[str, Any]) -> ReasoningAnalysis:
+    async def analyze(
+        self, incident: dict[str, Any], *, prompt: str | None = None,
+    ) -> ReasoningAnalysis:
         self._call_count += 1
         self._last_incident = incident
 
@@ -332,14 +309,14 @@ class FakeReasoningProvider:
                 # Capture content in full mode
                 capture_content = cfg is not None and cfg.capture_content
                 if capture_content and attrs is not None:
-                    prompt = build_incident_prompt(incident)
-                    gemini_span.set_attribute(attrs.OI_INPUT_VALUE, prompt)
+                    prompt = prompt if prompt is not None else build_incident_prompt(incident)
+                    gemini_span.set_attribute(attrs.OI_INPUT_VALUE, redact_secrets(prompt)[:16000])
                     gemini_span.set_attribute(
                         attrs.OI_INPUT_MIME_TYPE, "text/plain"
                     )
                     gemini_span.set_attribute(
                         attrs.OI_OUTPUT_VALUE,
-                        self._custom_response.model_dump_json(),
+                        redact_secrets(self._custom_response.model_dump_json())[:16000],
                     )
                     gemini_span.set_attribute(
                         attrs.OI_OUTPUT_MIME_TYPE, "application/json"
@@ -453,14 +430,14 @@ class FakeReasoningProvider:
             # Capture content in full mode
             capture_content = cfg is not None and cfg.capture_content
             if capture_content and attrs is not None:
-                prompt = build_incident_prompt(incident)
-                gemini_span.set_attribute(attrs.OI_INPUT_VALUE, prompt)
+                prompt = prompt if prompt is not None else build_incident_prompt(incident)
+                gemini_span.set_attribute(attrs.OI_INPUT_VALUE, redact_secrets(prompt)[:16000])
                 gemini_span.set_attribute(
                     attrs.OI_INPUT_MIME_TYPE, "text/plain"
                 )
                 gemini_span.set_attribute(
                     attrs.OI_OUTPUT_VALUE,
-                    analysis.model_dump_json(),
+                    redact_secrets(analysis.model_dump_json())[:16000],
                 )
                 gemini_span.set_attribute(
                     attrs.OI_OUTPUT_MIME_TYPE, "application/json"

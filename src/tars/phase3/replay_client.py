@@ -14,6 +14,7 @@ import logging
 from typing import Optional
 
 import httpx
+from tars.common.security import internal_headers
 
 from .config import settings
 from .models import ReplayData
@@ -75,7 +76,7 @@ class ReplayClient:
             to_ms,
         )
 
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
             response = await client.get(url, params=params)
             response.raise_for_status()
 

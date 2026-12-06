@@ -26,7 +26,8 @@ services:
     # Host networking -- simplest way to expose MAVLink UDP ports
     # PX4 SITL broadcasts on 14540 and 14550, and with host networking
     # your host machine can receive these broadcasts directly
-    network_mode: host
+    ports:
+      - "127.0.0.1:14540:14540/udp"
     
     # Environment variables
     environment:
@@ -47,7 +48,7 @@ services:
     restart: unless-stopped
     
     # Privileged mode needed for some PX4 SITL operations
-    privileged: true
+    # For portable missions use the root compose.simulation.yaml namespace setup.
 
   # ===========================================================================
   # Phase 2 -- PostgreSQL (Mission Replay Store)
@@ -60,9 +61,9 @@ services:
     environment:
       POSTGRES_DB: tars
       POSTGRES_USER: tars
-      POSTGRES_PASSWORD: tars
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - tars-pgdata:/var/lib/postgresql/data
     restart: unless-stopped
@@ -82,11 +83,14 @@ services:
   redis:
     image: redis:7-alpine
     container_name: tars-redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -104,11 +108,11 @@ services:
     image: neo4j:5-community
     container_name: tars-neo4j
     environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-tarsneo4j}
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD}
       NEO4J_PLUGINS: '[]'
     ports:
-      - "7474:7474"   # HTTP browser
-      - "7687:7687"   # Bolt protocol
+      - "127.0.0.1:7474:7474"   # HTTP browser
+      - "127.0.0.1:7687:7687"   # Bolt protocol
     volumes:
       - tars-neo4j-data:/data
     restart: unless-stopped

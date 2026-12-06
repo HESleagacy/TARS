@@ -26,7 +26,7 @@ class Settings:
     PHASE2_API_URL: str = os.getenv("PHASE2_API_URL", "http://localhost:8000")
 
     # State Engine API server
-    STATE_API_HOST: str = os.getenv("STATE_API_HOST", "0.0.0.0")
+    STATE_API_HOST: str = os.getenv("STATE_API_HOST", "127.0.0.1")
     STATE_API_PORT: int = int(os.getenv("STATE_API_PORT", "8002"))
 
     # Redis key prefix

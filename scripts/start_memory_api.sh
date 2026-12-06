@@ -16,11 +16,11 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 cd "$PROJECT_DIR"
 
-HOST="${MEMORY_API_HOST:-0.0.0.0}"
+HOST="${MEMORY_API_HOST:-127.0.0.1}"
 PORT="${MEMORY_API_PORT:-8005}"
 
 echo "Starting Phase 7 Operational Memory API on ${HOST}:${PORT}..."
-echo "Neo4j: ${NEO4J_URI:-bolt://localhost:7687}"
+echo "Neo4j configured via NEO4J_URI"
 echo "Phase 2 API: ${PHASE2_API_URL:-http://localhost:8000}"
 echo "Phase 4 API: ${PHASE4_API_URL:-http://localhost:8003}"
 echo "Phase 5 API: ${PHASE5_API_URL:-http://localhost:8004}"

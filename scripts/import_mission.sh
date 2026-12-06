@@ -13,6 +13,7 @@
 # =============================================================================
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -55,7 +56,7 @@ echo "  API:       $API_BASE"
 echo "============================================================"
 
 # Import via the API
-RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
+RESPONSE=$(tars_curl -s -w "\n%{http_code}" -X POST \
     "$API_BASE/missions/import" \
     -H "Content-Type: application/json" \
     -d "{\"path\": \"$FILE_PATH\", \"overwrite\": $OVERWRITE}")

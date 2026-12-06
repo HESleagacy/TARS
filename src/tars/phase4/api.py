@@ -66,7 +66,7 @@ async def lifespan(app: FastAPI):
     _service = IncidentService(store=_store, state_client=_state_client)
 
     logger.info("Phase 4 Incident Engine started")
-    logger.info("Redis: %s", settings.REDIS_URL)
+    logger.info("Redis configured")
     logger.info("Phase 3 API: %s", settings.PHASE3_API_URL)
 
     yield
@@ -85,6 +85,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+from tars.common.security import secure_app
+secure_app(app)
 
 
 # ---------------------------------------------------------------------------

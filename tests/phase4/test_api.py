@@ -39,12 +39,9 @@ from .conftest import (
 @pytest.fixture
 def require_redis_for_api():
     """Skip API tests if Redis is not available."""
-    import socket
-    try:
-        with socket.create_connection(("localhost", 6379), timeout=2.0):
-            pass
-    except OSError:
-        pytest.skip("Redis not available on localhost:6379")
+    from tests.infrastructure import redis_available
+    if not redis_available():
+        pytest.skip("Test Redis is unavailable")
 
 
 @pytest_asyncio.fixture

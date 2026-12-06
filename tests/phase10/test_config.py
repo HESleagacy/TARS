@@ -23,7 +23,7 @@ class TestDefaults:
 
     def test_learning_version_default(self):
         s = Settings()
-        assert s.LEARNING_VERSION == "phase10.v1"
+        assert s.LEARNING_VERSION == "phase10.v2"
 
     def test_min_evaluated_cases_default(self):
         s = Settings()

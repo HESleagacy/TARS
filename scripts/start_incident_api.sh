@@ -16,12 +16,12 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 cd "$PROJECT_DIR"
 
-HOST="${INCIDENT_API_HOST:-0.0.0.0}"
+HOST="${INCIDENT_API_HOST:-127.0.0.1}"
 PORT="${INCIDENT_API_PORT:-8003}"
 
 echo "Starting Phase 4 Incident Engine API on ${HOST}:${PORT}..."
 echo "Phase 3 API: ${PHASE3_API_URL:-http://localhost:8002}"
-echo "Redis: ${REDIS_URL:-redis://localhost:6379/0}"
+echo "Redis configured via REDIS_URL"
 
 PYTHONPATH=src exec .venv/bin/uvicorn \
     tars.phase4.api:app \

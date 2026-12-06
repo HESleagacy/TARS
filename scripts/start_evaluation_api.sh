@@ -30,12 +30,12 @@ if [ -f .env ]; then
     set +a
 fi
 
-HOST="${EVALUATION_API_HOST:-0.0.0.0}"
+HOST="${EVALUATION_API_HOST:-127.0.0.1}"
 PORT="${EVALUATION_API_PORT:-8006}"
 
 echo "Starting Phase 9 Evaluation API on ${HOST}:${PORT}"
-echo "Database: ${EVALUATION_DATABASE_URL:-postgresql+asyncpg://tars:tars@localhost:5432/tars}"
-echo "Evaluator version: ${EVALUATION_VERSION:-v1.0}"
+echo "Database configured via EVALUATION_DATABASE_URL"
+echo "Evaluator version: ${EVALUATION_VERSION:-v1.1}"
 
 PYTHONPATH=src exec uvicorn tars.phase9.api:app \
     --host "$HOST" \

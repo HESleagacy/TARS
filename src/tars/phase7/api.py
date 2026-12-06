@@ -90,7 +90,7 @@ async def lifespan(app: FastAPI):
     _service = MemoryService()
 
     logger.info("Phase 7 Operational Memory API started")
-    logger.info("Neo4j: %s", settings.NEO4J_URI)
+    logger.info("Neo4j configured")
     logger.info("Phase 2 API: %s", settings.PHASE2_API_URL)
     logger.info("Phase 4 API: %s", settings.PHASE4_API_URL)
     logger.info("Phase 5 API: %s", settings.PHASE5_API_URL)
@@ -113,6 +113,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+from tars.common.security import secure_app
+secure_app(app)
 
 
 # ---------------------------------------------------------------------------
@@ -262,6 +264,15 @@ async def get_incident_memory(incident_id: str):
 # ---------------------------------------------------------------------------
 # Similar History
 # ---------------------------------------------------------------------------
+@app.get("/api/v1/memory/missions/{mission_id}/outcomes")
+async def get_mission_outcomes(mission_id: str) -> dict:
+    """Expose actual mission outcomes independently of synchronization status."""
+    from .repository import get_mission_outcomes as load_outcomes
+    if not await check_connectivity():
+        raise HTTPException(status_code=503, detail="Neo4j is unavailable.")
+    return {"mission_id": mission_id, "outcomes": await load_outcomes(mission_id)}
+
+
 @app.get(
     "/api/v1/memory/incidents/{incident_id}/similar",
     response_model=SimilarHistoryResponse,

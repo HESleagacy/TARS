@@ -13,6 +13,7 @@ import logging
 from typing import Any, Optional
 
 import httpx
+from tars.common.security import internal_headers
 
 from .config import settings
 
@@ -75,7 +76,7 @@ class Phase2Client:
         url = f"{self._base_url}/api/v1/missions/{mission_id}"
 
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 response = await client.get(url)
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise Phase2UnavailableError(

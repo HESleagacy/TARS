@@ -49,6 +49,10 @@ class EvaluationRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def recover(self) -> None:
+        """Rollback the failed item while preserving previously committed items."""
+        await self._session.rollback()
+
     # -----------------------------------------------------------------------
     # Evaluation Results
     # -----------------------------------------------------------------------
@@ -68,7 +72,7 @@ class EvaluationRepository:
         result = await self._session.execute(
             text("""
                 SELECT evaluation_id, mission_id, incident_id, reasoning_id,
-                       trace_id, overall_score, root_cause_score,
+                       trace_id, incident_type, severity, overall_score, root_cause_score,
                        recommendation_score, consistency_score,
                        false_positive, false_negative, evidence_level,
                        evaluator_version, advisory_only, created_at
@@ -96,6 +100,9 @@ class EvaluationRepository:
             mission_id=row["mission_id"],
             incident_id=row["incident_id"],
             reasoning_id=row["reasoning_id"],
+            trace_id=row["trace_id"],
+            incident_type=row["incident_type"],
+            severity=row["severity"],
             overall_score=row["overall_score"],
             false_positive=row["false_positive"],
             false_negative=row["false_negative"],
@@ -138,12 +145,16 @@ class EvaluationRepository:
                     recommendation_score, consistency_score,
                     false_positive, false_negative, evidence_level,
                     evaluator_version, advisory_only, created_at, updated_at
+                    , incident_type, severity, predicted_root_cause,
+                    predicted_mitigation, root_cause_family
                 ) VALUES (
                     :evaluation_id, :mission_id, :incident_id, :reasoning_id,
                     :trace_id, :overall_score, :root_cause_score,
                     :recommendation_score, :consistency_score,
                     :false_positive, :false_negative, :evidence_level,
                     :evaluator_version, :advisory_only, :created_at, :updated_at
+                    , :incident_type, :severity, :predicted_root_cause,
+                    :predicted_mitigation, :root_cause_family
                 )
             """),
             {
@@ -163,6 +174,11 @@ class EvaluationRepository:
                 "advisory_only": True,
                 "created_at": now,
                 "updated_at": now,
+                "incident_type": result.incident_type,
+                "severity": result.severity,
+                "predicted_root_cause": result.predicted_root_cause,
+                "predicted_mitigation": result.predicted_mitigation,
+                "root_cause_family": result.root_cause_family,
             },
         )
 
@@ -235,7 +251,7 @@ class EvaluationRepository:
         result = await self._session.execute(
             text("""
                 SELECT evaluation_id, mission_id, incident_id, reasoning_id,
-                       trace_id, overall_score, false_positive, false_negative,
+                       trace_id, incident_type, severity, overall_score, false_positive, false_negative,
                        evidence_level, evaluator_version, advisory_only,
                        created_at
                 FROM evaluation_results
@@ -254,6 +270,9 @@ class EvaluationRepository:
             mission_id=row["mission_id"],
             incident_id=row["incident_id"],
             reasoning_id=row["reasoning_id"],
+            trace_id=row["trace_id"],
+            incident_type=row["incident_type"],
+            severity=row["severity"],
             overall_score=row["overall_score"],
             false_positive=row["false_positive"],
             false_negative=row["false_negative"],
@@ -272,7 +291,7 @@ class EvaluationRepository:
         result = await self._session.execute(
             text("""
                 SELECT evaluation_id, mission_id, incident_id, reasoning_id,
-                       trace_id, overall_score, false_positive, false_negative,
+                       trace_id, incident_type, severity, overall_score, false_positive, false_negative,
                        evidence_level, evaluator_version, advisory_only,
                        created_at
                 FROM evaluation_results
@@ -292,6 +311,9 @@ class EvaluationRepository:
                     mission_id=row["mission_id"],
                     incident_id=row["incident_id"],
                     reasoning_id=row["reasoning_id"],
+                    trace_id=row["trace_id"],
+                    incident_type=row["incident_type"],
+                    severity=row["severity"],
                     overall_score=row["overall_score"],
                     false_positive=row["false_positive"],
                     false_negative=row["false_negative"],
@@ -313,7 +335,7 @@ class EvaluationRepository:
         result = await self._session.execute(
             text("""
                 SELECT evaluation_id, mission_id, incident_id, reasoning_id,
-                       trace_id, overall_score, false_positive, false_negative,
+                       trace_id, incident_type, severity, overall_score, false_positive, false_negative,
                        evidence_level, evaluator_version, advisory_only,
                        created_at
                 FROM evaluation_results
@@ -333,6 +355,9 @@ class EvaluationRepository:
                     mission_id=row["mission_id"],
                     incident_id=row["incident_id"],
                     reasoning_id=row["reasoning_id"],
+                    trace_id=row["trace_id"],
+                    incident_type=row["incident_type"],
+                    severity=row["severity"],
                     overall_score=row["overall_score"],
                     false_positive=row["false_positive"],
                     false_negative=row["false_negative"],
@@ -353,6 +378,8 @@ class EvaluationRepository:
         root_cause_family: Optional[str],
         exclude_evaluation_id: Optional[str] = None,
         limit: int = 20,
+        exclude_reasoning_id: Optional[str] = None,
+        exclude_incident_id: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         """
         Find similar evaluated cases for consistency scoring.
@@ -360,8 +387,12 @@ class EvaluationRepository:
         Returns evaluation results with their root-cause and recommendation
         scores for comparison.
         """
+        if not incident_type or not severity:
+            return []
         params: dict[str, Any] = {
             "limit": limit,
+            "incident_type": incident_type,
+            "severity": severity,
         }
 
         # Build a query that joins evaluation_results with evaluation_metrics
@@ -369,17 +400,30 @@ class EvaluationRepository:
         # We look for evaluations that have root_cause_accuracy metrics
         query = """
             SELECT er.evaluation_id, er.mission_id, er.incident_id,
-                   er.reasoning_id, er.overall_score,
+                    er.reasoning_id, er.overall_score,
+                    er.predicted_root_cause AS root_cause,
+                    er.predicted_mitigation AS recommendation,
                    er.root_cause_score, er.recommendation_score,
                    er.false_positive, er.false_negative,
                    er.created_at
             FROM evaluation_results er
-            WHERE er.incident_id IS NOT NULL
+            WHERE er.incident_type = :incident_type AND er.severity = :severity
+              AND er.predicted_root_cause IS NOT NULL
+              AND er.predicted_mitigation IS NOT NULL
         """
 
         if exclude_evaluation_id:
             query += " AND er.evaluation_id != :exclude_id"
             params["exclude_id"] = exclude_evaluation_id
+        if exclude_reasoning_id:
+            query += " AND er.reasoning_id IS DISTINCT FROM :exclude_reasoning"
+            params["exclude_reasoning"] = exclude_reasoning_id
+        if exclude_incident_id:
+            query += " AND er.incident_id IS DISTINCT FROM :exclude_incident"
+            params["exclude_incident"] = exclude_incident_id
+        if root_cause_family:
+            query += " AND er.root_cause_family = :family"
+            params["family"] = root_cause_family
 
         query += " ORDER BY er.created_at DESC LIMIT :limit"
 
@@ -387,6 +431,34 @@ class EvaluationRepository:
         rows = result.mappings().all()
 
         return [dict(row) for row in rows]
+
+    async def list_recent(
+        self, since: Optional[datetime] = None, until: Optional[datetime] = None,
+        limit: int = 100, offset: int = 0,
+    ) -> list[EvaluationResponse]:
+        """Bounded, ordered HTTP discovery source; no consumer reads our database."""
+        conditions: list[str] = []
+        params: dict[str, Any] = {"limit": min(limit, 100), "offset": offset}
+        if since:
+            conditions.append("created_at >= :since")
+            params["since"] = since
+        if until:
+            conditions.append("created_at <= :until")
+            params["until"] = until
+        where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        result = await self._session.execute(text(
+            "SELECT evaluation_id, incident_type, severity, trace_id FROM evaluation_results"
+            + where + " ORDER BY created_at DESC, evaluation_id DESC LIMIT :limit OFFSET :offset"
+        ), params)
+        responses = []
+        for row in result.mappings().all():
+            item = await self.get_evaluation(row["evaluation_id"])
+            if item is not None:
+                item.incident_type = row["incident_type"]
+                item.severity = row["severity"]
+                item.trace_id = row["trace_id"]
+                responses.append(item)
+        return responses
 
     # -----------------------------------------------------------------------
     # Ground Truth Labels

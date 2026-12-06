@@ -1,5 +1,12 @@
 # TARS -- Autonomous Drone Observability & Learning Platform
 
+> **Current deployment:** reasoning now uses **Groq**, not Gemini/Google ADK.
+> Start the containerized application stack with `docker compose up --build -d`
+> after configuring `.env`. See [deployment and migration guide](docs/deployment.md)
+> for required secrets, authenticated requests, existing-data upgrades, tests,
+> and the optional cross-platform SITL setup. Older phase walkthroughs below
+> describe the original local setup and must use the new authentication header.
+
 > **Existing drone platforms monitor missions. Our platform learns from missions.**
 >
 > Every failure, mitigation, outcome, agent decision, and evaluation becomes operational knowledge that improves future mission recommendations.
@@ -10,7 +17,7 @@
 
 TARS is a runtime feedback system for autonomous drones. It lets drone agents continuously **trace, evaluate, and introspect** their own behavior — detecting telemetry anomalies, decision inconsistencies, and mission failures to iteratively refine future actions.
 
-Built with PX4, Gazebo, MAVSDK, Python, Gemini, Phoenix, Neo4j, and Redis.
+Built with PX4, Gazebo, MAVSDK, Python, Groq, Phoenix, Neo4j, and Redis.
 
 ---
 
@@ -24,7 +31,7 @@ TARS is organized as a layered pipeline. Each layer builds on the one below it:
 | **Phase 2 — Mission Replay** | Imports mission JSON into PostgreSQL, provides ordered replay frames with elapsed timing, and exposes a FastAPI REST API for mission queries. | 8000 |
 | **Phase 3 — State Engine** | Transforms replay frames into classified mission states (phase, health, risk score) and stores them as Redis timelines. Deterministic phase classification and additive risk scoring. | 8002 |
 | **Phase 4 — Incident Engine** | Evaluates state timelines against 7 rule types across 4 severity levels. Collapses consecutive matches into bounded incidents with gap-based merging and persistence thresholds. | 8003 |
-| **Phase 5 — Gemini Reasoning** | Analyzes bounded incidents using Google Gemini (via ADK) to produce structured, advisory-only root-cause assessments. Provider-neutral interface with versioned prompts and control-command rejection at the model boundary. | 8004 |
+| **Phase 5 — Groq Reasoning** | Analyzes bounded incidents using Groq's HTTP API to produce structured, advisory-only root-cause assessments. Provider-neutral interface with versioned prompts and control-command rejection at the model boundary. | 8004 |
 | **Phase 6 — Phoenix Integration** | Instruments the reasoning layer with OpenTelemetry tracing and exports spans to [Arize Phoenix](https://phoenix.arize.com/). Produces parent-child span hierarchies with OpenInference semantic conventions and configurable content capture (full / metadata / disabled). | — |
 | **Phase 7 — Operational Memory** | Projects bounded facts from Phases 2, 4, and 5 into a Neo4j graph. Connects missions → incidents → root causes → mitigations → outcomes. Answers "Have we seen this before?" with provenance-preserving history queries. | 8005 |
 | **Phase 8 — Phoenix MCP** | Analysis-only self-introspection via Phoenix traces. Lets the reasoning agent inspect its own prior reasoning through 3 read-only MCP tools (search, summary, compare). Fail-open design: Phoenix unavailability never blocks reasoning. 4 content modes, secret redaction, `not_an_evaluation` enforcement. | — |
@@ -525,7 +532,7 @@ PYTHONPATH=src .venv/bin/pytest tests/phase4/ -v
 
 ---
 
-## Phase 5 -- Gemini Reasoning Layer
+## Phase 5 -- Groq Reasoning Layer
 
 Phase 5 runs independently of PX4/Gazebo. You need Redis, the Phase 4 Incident API (for incident data), and the Phase 5 Reasoning API.
 
@@ -541,17 +548,17 @@ docker compose -f docker/docker-compose.yml up redis -d
 ./scripts/start_incident_api.sh &
 ```
 
-### 2. Configure Gemini (Optional for Startup)
+### 2. Configure Groq (Optional for Startup)
 
 ```bash
-# Set your Gemini API key in .env
-echo "GEMINI_API_KEY=your-key-here" >> .env
+# Set your Groq API key in .env
+echo "GROQ_API_KEY=your-key-here" >> .env
 
 # Or export directly
-export GEMINI_API_KEY=your-key-here
+export GROQ_API_KEY=your-key-here
 ```
 
-> **Note:** The API starts without a Gemini key but analysis endpoints will return configuration errors. Health endpoint reports `gemini: unconfigured`.
+> **Note:** The API starts without a Groq key but analysis endpoints will return configuration errors. Health endpoint reports `groq: unconfigured`.
 
 ### 3. Start the Reasoning API
 
@@ -583,7 +590,7 @@ curl http://localhost:8004/api/v1/reasoning/mission_20260608_120000/inc_abc123
 # List all analyses for a mission
 curl http://localhost:8004/api/v1/reasoning/mission_20260608_120000
 
-# Reuse existing analysis (no Gemini call)
+# Reuse existing analysis (no Groq call)
 curl -X POST http://localhost:8004/api/v1/reasoning/analyze/mission_20260608_120000/inc_abc123 \
   -H "Content-Type: application/json" \
   -d '{"overwrite": false}'
@@ -1164,9 +1171,9 @@ Edit `.env` or set environment variables:
 | `REASONING_API_HOST` | `0.0.0.0` | Reasoning API server host |
 | `REASONING_API_PORT` | `8004` | Reasoning API server port |
 | `INCIDENT_CLIENT_TIMEOUT` | `30.0` | HTTP client timeout for Phase 4 calls |
-| `GEMINI_API_KEY` | *(empty)* | Gemini API key (required for live reasoning) |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model identifier |
-| `GEMINI_TEMPERATURE` | `0.1` | Gemini temperature (low for stable reasoning) |
+| `GROQ_API_KEY` | *(empty)* | Groq API key (required for live reasoning) |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq model identifier |
+| `GROQ_TEMPERATURE` | `0.1` | Temperature (low for stable reasoning) |
 
 ### Phase 6
 
@@ -1277,7 +1284,7 @@ Gazebo runs in **headless mode** (no 3D rendering) to fit within RAM constraints
 | 2 | Mission Replay System (FastAPI + PostgreSQL) | ✅ Done |
 | 3 | State Engine (Python + Redis) | ✅ Done |
 | 4 | Incident Engine (Rules + Statistical Detection) | ✅ Done |
-| 5 | Gemini Reasoning Layer (Google ADK) | ✅ Done |
+| 5 | Groq Reasoning Layer (HTTP) | ✅ Done |
 | 6 | Phoenix Integration (OpenInference Tracing) | ✅ Done |
 | 7 | Neo4j Operational Memory | ✅ Done |
 | 8 | Phoenix MCP (Self-Introspection) | ✅ Done |

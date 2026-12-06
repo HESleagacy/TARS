@@ -1,7 +1,7 @@
 """
 Reasoning Prompts
 =================
-Versioned system instruction and incident prompt for Gemini reasoning.
+Versioned system instruction and incident prompt for advisory reasoning.
 
 Prompt design principles:
 1. The model is an advisory incident analyst.

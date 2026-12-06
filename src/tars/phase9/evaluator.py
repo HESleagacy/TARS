@@ -451,6 +451,17 @@ class Evaluator:
 
         evidence = [ground_truth.evidence_level or ""]
 
+        # Conservative polarity check: do not reward negated/avoidance advice.
+        # Ambiguous mixed-polarity advice is deliberately not scored as a match.
+        if re.search(r"\b(?:not|never|avoid|without|don't|cannot|can't|shouldn't|mustn't)\b", recommendation, re.I):
+            return EvaluationMetric(
+                name=MetricName.RECOMMENDATION_ACCURACY,
+                score=0.0,
+                label=ClassificationLabel.INCORRECT,
+                evidence=evidence,
+                explanation="Negated or avoidance advice cannot be credited as the preferred mitigation.",
+            )
+
         # Exact match
         if rec_normalized == pref_normalized:
             return EvaluationMetric(
@@ -566,20 +577,28 @@ class Evaluator:
             reasoning.get("root_cause", "")
         )
 
-        consistent_count = 0
+        consistent_count = 0.0
         total_compared = 0
+        predicted_mitigation = normalize_mitigation(reasoning.get("recommendation", ""))
 
         for sim in similar_evaluations:
-            sim_rc_score = sim.get("root_cause_score")
-            sim_rec_score = sim.get("recommendation_score")
+            other_root = normalize_root_cause(sim.get("root_cause") or "")
+            other_mitigation = normalize_mitigation(sim.get("recommendation") or "")
+            if not all((pred_root_cause, predicted_mitigation, other_root, other_mitigation)):
+                continue
+            total_compared += 1
+            root_matches = pred_root_cause == other_root or (
+                get_root_cause_family(pred_root_cause) is not None
+                and get_root_cause_family(pred_root_cause) == get_root_cause_family(other_root)
+            )
+            mitigation_matches = predicted_mitigation == other_mitigation or (
+                get_mitigation_family(predicted_mitigation) is not None
+                and get_mitigation_family(predicted_mitigation) == get_mitigation_family(other_mitigation)
+            )
+            if root_matches:
+                consistent_count += 1.0 if mitigation_matches else 0.5
 
-            if sim_rc_score is not None:
-                total_compared += 1
-                # If both have high root-cause scores, they're consistent
-                if sim_rc_score >= 0.5:
-                    consistent_count += 1
-
-        if total_compared == 0:
+        if total_compared < min_cases:
             return EvaluationMetric(
                 name=MetricName.RESPONSE_CONSISTENCY,
                 score=None,

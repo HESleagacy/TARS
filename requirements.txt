@@ -11,7 +11,7 @@
 # MAVSDK -- Python SDK for MAVLink drone communication
 # This is how your Python code talks to PX4 autopilot
 # It uses gRPC internally to communicate with a MAVSDK server process
-mavsdk>=2.0.0
+# Simulator-only dependency lives in requirements-simulation.txt.
 
 # Pydantic -- Data validation and JSON serialization
 # We use this to define strict telemetry data models
@@ -59,14 +59,10 @@ pytest-asyncio>=0.23.0
 redis>=5.0.0
 
 # ---------------------------------------------------------------------------
-# Phase 5 -- Gemini Reasoning Layer
+# Phase 5 -- Groq Reasoning Layer
 # ---------------------------------------------------------------------------
 
-# Google ADK -- Agent Development Kit for Gemini integration
-google-adk>=1.0.0
-
-# Google GenAI -- Gemini SDK types and client
-google-genai>=1.0.0
+# Groq uses the existing httpx client, with JSON output validated by Pydantic.
 
 # ---------------------------------------------------------------------------
 # Phase 6 -- Phoenix Integration (Observability)

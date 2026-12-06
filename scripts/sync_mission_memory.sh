@@ -12,6 +12,7 @@
 #   - Phase 5 API running (optional, for reasoning)
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 MEMORY_API="${MEMORY_API_URL:-http://localhost:8005}"
 
@@ -47,7 +48,7 @@ echo "Include reasoning: ${INCLUDE_REASONING}"
 echo "Require reasoning: ${REQUIRE_REASONING}"
 echo ""
 
-curl -s -X POST \
+tars_curl -s -X POST \
     "${MEMORY_API}/api/v1/memory/sync/${MISSION_ID}" \
     -H "Content-Type: application/json" \
     -d "{\"include_reasoning\": ${INCLUDE_REASONING}, \"require_reasoning\": ${REQUIRE_REASONING}}" \

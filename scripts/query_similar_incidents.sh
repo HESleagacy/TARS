@@ -10,6 +10,7 @@
 #   - At least one mission synced
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 MEMORY_API="${MEMORY_API_URL:-http://localhost:8005}"
 
@@ -41,7 +42,7 @@ echo "Memory API: ${MEMORY_API}"
 echo "Limit: ${LIMIT}"
 echo ""
 
-curl -s \
+tars_curl -s \
     "${MEMORY_API}/api/v1/memory/incidents/${INCIDENT_ID}/similar?limit=${LIMIT}" \
     | python3 -m json.tool
 

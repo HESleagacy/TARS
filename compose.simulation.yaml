@@ -1,0 +1,28 @@
+# Optional SITL only. No host networking or privileged containers.
+services:
+  px4-sitl:
+    profiles: ["simulation"]
+    platform: linux/amd64
+    build:
+      context: ./docker
+      dockerfile: Dockerfile.px4-sitl
+    environment:
+      HEADLESS: "1"
+    mem_limit: 3g
+  mission:
+    profiles: ["simulation"]
+    platform: linux/amd64
+    build:
+      context: .
+      target: mission
+    # PX4 sends offboard MAVLink to loopback. Sharing this network namespace
+    # works on Docker Desktop as well as Linux without host network support.
+    network_mode: service:px4-sitl
+    depends_on:
+      px4-sitl:
+        condition: service_started
+    environment:
+      PX4_CONNECTION: udp://:14540
+      OUTPUT_DIR: /app/output
+      TELEMETRY_RATE_HZ: ${TELEMETRY_RATE_HZ:-1}
+    volumes: ["./output:/app/output"]

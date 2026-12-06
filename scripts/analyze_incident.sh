@@ -8,6 +8,7 @@
 #   - Phase 5 Reasoning API running (./scripts/start_reasoning_api.sh)
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 MISSION_ID="${1:?Usage: $0 <mission_id> <incident_id>}"
 INCIDENT_ID="${2:?Usage: $0 <mission_id> <incident_id>}"
@@ -18,7 +19,7 @@ echo "Mission: ${MISSION_ID}"
 echo "Reasoning API: ${API_URL}"
 echo ""
 
-curl -s -X POST \
+tars_curl -s -X POST \
     "${API_URL}/api/v1/reasoning/analyze/${MISSION_ID}/${INCIDENT_ID}" \
     -H "Content-Type: application/json" \
     -d '{"overwrite": true}' | python3 -m json.tool

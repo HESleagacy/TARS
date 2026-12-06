@@ -1,0 +1,153 @@
+name: tars
+
+x-environment: &environment
+  TARS_REQUIRE_AUTH: "true"
+  TARS_API_KEY: ${TARS_API_KEY:?Set TARS_API_KEY in .env}
+  DATABASE_URL: postgresql+asyncpg://tars:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/tars
+  EVALUATION_DATABASE_URL: postgresql+asyncpg://tars:${POSTGRES_PASSWORD}@postgres:5432/tars
+  LEARNING_DATABASE_URL: postgresql+asyncpg://tars:${POSTGRES_PASSWORD}@postgres:5432/tars
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
+  NEO4J_URI: bolt://neo4j:7687
+  NEO4J_USER: neo4j
+  NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
+  PHASE2_API_URL: http://replay:8000
+  PHASE3_API_URL: http://state:8002
+  PHASE4_API_URL: http://incidents:8003
+  PHASE5_API_URL: http://reasoning:8004
+  PHASE7_API_URL: http://memory:8005
+  PHASE9_API_URL: http://evaluation:8006
+  EVALUATION_VERSION: ${EVALUATION_VERSION:-v1.1}
+  LEARNING_VERSION: ${LEARNING_VERSION:-phase10.v2}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+  GROQ_TIMEOUT_SECONDS: ${GROQ_TIMEOUT_SECONDS:-30}
+  GROQ_MAX_TOKENS: ${GROQ_MAX_TOKENS:-2048}
+  GROQ_TEMPERATURE: ${GROQ_TEMPERATURE:-0.1}
+  PHOENIX_ENABLED: ${PHOENIX_ENABLED:-false}
+  PHOENIX_ENDPOINT: http://phoenix:6006
+  PHOENIX_MCP_ENDPOINT: http://phoenix:6006
+  PHOENIX_MCP_ENABLED: ${PHOENIX_MCP_ENABLED:-false}
+  PHOENIX_BASE_URL: http://phoenix:6006
+  PHOENIX_CONTENT_MODE: ${PHOENIX_CONTENT_MODE:-metadata}
+  OUTPUT_DIR: /app/output
+  IMPORT_MAX_BYTES: ${IMPORT_MAX_BYTES:-52428800}
+
+x-app: &app
+  image: tars-app:local
+  build:
+    context: .
+    target: app
+  env_file:
+    - path: .env
+      required: false
+  environment: *environment
+  init: true
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tars
+      POSTGRES_USER: tars
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tars -d tars"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD}
+    volumes: ["neo4jdata:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  replay:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./output:/app/output:ro"]
+    command: ["uvicorn", "tars.phase2.api:app", "--host", "0.0.0.0", "--port", "8000"]
+  state:
+    <<: *app
+    ports: ["127.0.0.1:8002:8002"]
+    command: ["uvicorn", "tars.phase3.api:app", "--host", "0.0.0.0", "--port", "8002"]
+  incidents:
+    <<: *app
+    ports: ["127.0.0.1:8003:8003"]
+    command: ["uvicorn", "tars.phase4.api:app", "--host", "0.0.0.0", "--port", "8003"]
+  reasoning:
+    <<: *app
+    ports: ["127.0.0.1:8004:8004"]
+    command: ["uvicorn", "tars.phase5.api:app", "--host", "0.0.0.0", "--port", "8004"]
+  memory:
+    <<: *app
+    ports: ["127.0.0.1:8005:8005"]
+    command: ["uvicorn", "tars.phase7.api:app", "--host", "0.0.0.0", "--port", "8005"]
+    depends_on:
+      neo4j:
+        condition: service_healthy
+  evaluation:
+    <<: *app
+    ports: ["127.0.0.1:8006:8006"]
+    command: ["uvicorn", "tars.phase9.api:app", "--host", "0.0.0.0", "--port", "8006"]
+  learning:
+    <<: *app
+    ports: ["127.0.0.1:8007:8007"]
+    command: ["uvicorn", "tars.phase10.api:app", "--host", "0.0.0.0", "--port", "8007"]
+  phoenix:
+    image: arizephoenix/phoenix:version-8.0.0
+    profiles: ["observability"]
+    ports: ["127.0.0.1:6006:6006"]
+  tests:
+    <<: *app
+    profiles: ["test"]
+    restart: "no"
+    command: ["pytest", "-q"]
+    environment:
+      <<: *environment
+      TEST_DATABASE_URL: postgresql+asyncpg://tars:${POSTGRES_PASSWORD}@postgres:5432/tars_test
+      TEST_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/15
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  neo4jdata:

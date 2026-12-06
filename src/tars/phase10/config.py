@@ -31,14 +31,14 @@ class Settings:
     # PostgreSQL connection
     LEARNING_DATABASE_URL: str = os.getenv(
         "LEARNING_DATABASE_URL",
-        "postgresql+asyncpg://tars:tars@localhost:5432/tars",
+        "postgresql+asyncpg://localhost:5432/tars",
     )
 
     # Learning version stamped on candidates
-    LEARNING_VERSION: str = os.getenv("LEARNING_VERSION", "phase10.v1")
+    LEARNING_VERSION: str = os.getenv("LEARNING_VERSION", "phase10.v2")
 
     # API server
-    LEARNING_API_HOST: str = os.getenv("LEARNING_API_HOST", "0.0.0.0")
+    LEARNING_API_HOST: str = os.getenv("LEARNING_API_HOST", "127.0.0.1")
     LEARNING_API_PORT: int = int(os.getenv("LEARNING_API_PORT", "8007"))
 
     # Minimum thresholds for candidate generation

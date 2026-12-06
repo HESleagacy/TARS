@@ -220,13 +220,14 @@ async def run_mission(drone: System) -> MissionResult:
     mission_plan = MissionPlan(waypoints)
 
     logger.info(f"Uploading mission plan ({len(waypoints)} waypoints)...")
-    await drone.mission.upload_mission(mission_plan)
-    logger.info("Mission uploaded")
 
     # Set return-to-launch after mission completes
     # This tells PX4 to fly back to the home position and land after the last waypoint
     await drone.mission.set_return_to_launch_after_mission(True)
     logger.info("Return-to-launch after mission: enabled")
+    # This setting affects upload, so configure it before sending the plan.
+    await drone.mission.upload_mission(mission_plan)
+    logger.info("Mission uploaded")
 
     # Arm the drone -- this enables the motors
     # PX4 will refuse to arm if health checks fail (no GPS, uncalibrated sensors, etc.)
@@ -259,6 +260,9 @@ async def run_mission(drone: System) -> MissionResult:
     # After the last waypoint, PX4 switches to Return-to-Launch mode
     # and flies back to home position, then lands automatically
     logger.info("Returning to launch and landing...")
+    # Explicitly request RTL: setting the mission option after upload does not
+    # necessarily add an RTL item to the already uploaded plan.
+    await drone.action.return_to_launch()
 
     # Monitor until the drone is on the ground and disarmed
     async for in_air in drone.telemetry.in_air():
@@ -398,6 +402,9 @@ async def main():
         await telemetry_task
     except asyncio.CancelledError:
         pass
+    except Exception:
+        logger.exception("Telemetry collection failed; saving available partial data")
+        mission_result = MissionResult.FAILURE
 
     # Record end time
     end_time = datetime.now(timezone.utc)

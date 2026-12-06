@@ -142,15 +142,13 @@ def failing_provider() -> FakeReasoningProvider:
 
 def _redis_is_reachable(host: str = "localhost", port: int = 6379) -> bool:
     """Check if Redis is reachable via TCP."""
-    try:
-        with socket.create_connection((host, port), timeout=2.0):
-            return True
-    except OSError:
-        return False
+    from tests.infrastructure import redis_available
+    return redis_available()
 
 
 # Use DB 15 for tests to avoid interfering with development data
-_TEST_REDIS_URL = "redis://localhost:6379/15"
+from tests.infrastructure import REDIS_TEST_URL
+_TEST_REDIS_URL = REDIS_TEST_URL
 
 # Skip Redis tests if Redis is not available
 requires_redis = pytest.mark.skipif(

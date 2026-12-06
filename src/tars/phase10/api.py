@@ -111,7 +111,7 @@ async def lifespan(app: FastAPI):
             logger.warning("Phoenix client unavailable: %s", exc)
 
     logger.info("Phase 10 Learning API started")
-    logger.info("Database: %s", settings.LEARNING_DATABASE_URL)
+    logger.info("Learning database configured")
     logger.info("Learning version: %s", settings.LEARNING_VERSION)
     logger.info(
         "Trace metadata: %s", settings.LEARNING_TRACE_METADATA_ENABLED
@@ -137,6 +137,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+from tars.common.security import secure_app
+secure_app(app)
 
 
 # ---------------------------------------------------------------------------
