@@ -35,7 +35,7 @@ class Settings:
     )
 
     # Learning version stamped on candidates
-    LEARNING_VERSION: str = os.getenv("LEARNING_VERSION", "phase10.v1")
+    LEARNING_VERSION: str = os.getenv("LEARNING_VERSION", "phase10.v2")
 
     # API server
     LEARNING_API_HOST: str = os.getenv("LEARNING_API_HOST", "127.0.0.1")

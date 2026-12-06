@@ -46,6 +46,20 @@ from .models import (
 logger = logging.getLogger("phase7.repository")
 
 
+async def get_mission_outcomes(mission_id: str) -> list[dict[str, Any]]:
+    """Return observed mission outcomes, never synchronization metadata."""
+    return await execute_read(
+        """
+        MATCH (m:Mission {mission_id: $mission_id})-[:RESULTED_IN]->(o:Outcome)
+        WHERE o.scope = 'mission'
+        RETURN o.outcome_id AS outcome_id, o.status AS status,
+               o.source AS source, o.observed_at AS observed_at
+        ORDER BY o.observed_at DESC LIMIT 100
+        """,
+        {"mission_id": mission_id},
+    )
+
+
 # =============================================================================
 # Mission Projection (Single Transaction)
 # =============================================================================

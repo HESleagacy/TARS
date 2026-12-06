@@ -86,7 +86,7 @@ class Phase7Client:
         try:
             async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
-                    f"{self._base_url}/api/v1/memory/sync/{mission_id}"
+                    f"{self._base_url}/api/v1/memory/missions/{mission_id}/outcomes"
                 )
                 if resp.status_code == 404:
                     return None

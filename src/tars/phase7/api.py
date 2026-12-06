@@ -264,6 +264,15 @@ async def get_incident_memory(incident_id: str):
 # ---------------------------------------------------------------------------
 # Similar History
 # ---------------------------------------------------------------------------
+@app.get("/api/v1/memory/missions/{mission_id}/outcomes")
+async def get_mission_outcomes(mission_id: str) -> dict:
+    """Expose actual mission outcomes independently of synchronization status."""
+    from .repository import get_mission_outcomes as load_outcomes
+    if not await check_connectivity():
+        raise HTTPException(status_code=503, detail="Neo4j is unavailable.")
+    return {"mission_id": mission_id, "outcomes": await load_outcomes(mission_id)}
+
+
 @app.get(
     "/api/v1/memory/incidents/{incident_id}/similar",
     response_model=SimilarHistoryResponse,

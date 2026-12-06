@@ -293,6 +293,11 @@ class EvaluationResult(BaseModel):
         default=None,
         description="Phoenix trace correlation ID.",
     )
+    incident_type: Optional[str] = None
+    severity: Optional[str] = None
+    predicted_root_cause: Optional[str] = None
+    predicted_mitigation: Optional[str] = None
+    root_cause_family: Optional[str] = None
     metrics: list[EvaluationMetric] = Field(
         default_factory=list,
         description="Individual metric evaluations.",
@@ -356,6 +361,9 @@ class EvaluationResponse(BaseModel):
     mission_id: str
     incident_id: Optional[str] = None
     reasoning_id: Optional[str] = None
+    trace_id: Optional[str] = None
+    incident_type: Optional[str] = None
+    severity: Optional[str] = None
     overall_score: Optional[float] = None
     false_positive: bool = False
     false_negative: bool = False

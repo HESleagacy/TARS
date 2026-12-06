@@ -35,7 +35,7 @@ PORT="${EVALUATION_API_PORT:-8006}"
 
 echo "Starting Phase 9 Evaluation API on ${HOST}:${PORT}"
 echo "Database configured via EVALUATION_DATABASE_URL"
-echo "Evaluator version: ${EVALUATION_VERSION:-v1.0}"
+echo "Evaluator version: ${EVALUATION_VERSION:-v1.1}"
 
 PYTHONPATH=src exec uvicorn tars.phase9.api:app \
     --host "$HOST" \

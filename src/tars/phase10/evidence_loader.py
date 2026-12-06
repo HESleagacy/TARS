@@ -38,20 +38,6 @@ def normalize_string(value: Optional[str]) -> Optional[str]:
     return value.strip().lower().replace(" ", "_").replace("-", "_")
 
 
-def _infer_incident_family(incident_id: Optional[str]) -> Optional[str]:
-    """
-    Infer incident family from incident ID prefix.
-
-    Uses the first underscore-delimited segment, e.g.
-    ``nav_inc_001`` → ``nav``, ``battery_drain_002`` → ``battery``.
-    Returns ``None`` when no incident ID is available.
-    """
-    if not incident_id:
-        return None
-    parts = incident_id.split("_")
-    return parts[0].lower() if parts else None
-
-
 class EvidenceLoader:
     """
     Loads and normalizes evidence from Phase 9 evaluations,
@@ -117,7 +103,7 @@ class EvidenceLoader:
 
             # Apply filters
             if incident_family:
-                inferred = _infer_incident_family(evidence.incident_id)
+                inferred = evidence.incident_family
                 if inferred != normalize_string(incident_family):
                     continue
 
@@ -189,12 +175,14 @@ class EvidenceLoader:
         root_cause = None
         mitigation = None
         outcome = None
+        incident_family = normalize_string(eval_data.get("incident_type"))
 
         # Try to get context from Phase 7
         if self._phase7 and incident_id:
             try:
                 memory = await self._phase7.get_incident_memory(incident_id)
                 if memory:
+                    incident_family = normalize_string(memory.get("incident_type")) or incident_family
                     root_cause = self._extract_root_cause(memory)
                     mitigation = self._extract_mitigation(memory)
                     outcome = self._extract_outcome(memory)
@@ -242,6 +230,7 @@ class EvidenceLoader:
             evidence_id=evidence_id,
             mission_id=mission_id,
             incident_id=incident_id,
+            incident_family=incident_family,
             reasoning_id=reasoning_id,
             evaluation_id=eval_id,
             trace_id=trace_id,

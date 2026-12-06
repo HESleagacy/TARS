@@ -511,9 +511,4 @@ class PatternMiner:
 
         Uses incident_id prefix or falls back to 'unknown'.
         """
-        if ev.incident_id:
-            # Try to extract type from incident ID pattern
-            parts = ev.incident_id.split("_")
-            if len(parts) >= 2:
-                return parts[0]
-        return "unknown"
+        return ev.incident_family or "unknown"

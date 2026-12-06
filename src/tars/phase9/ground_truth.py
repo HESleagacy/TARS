@@ -153,7 +153,14 @@ class GroundTruthLoader:
                 return None
 
             # Use the highest-priority label (already sorted by source)
-            best = labels[0]
+            eligible = [
+                label for label in labels
+                if not settings.EVALUATION_REQUIRE_OPERATOR_LABEL
+                or label.source == GroundTruthSource.OPERATOR_LABEL
+            ]
+            if not eligible:
+                return None
+            best = eligible[0]
             label = GroundTruthLabel(
                 root_cause=best.root_cause,
                 preferred_mitigation=best.preferred_mitigation,
@@ -182,6 +189,7 @@ class GroundTruthLoader:
             )
         except Exception as exc:
             logger.warning("Failed to load stored labels: %s", exc)
+            await self._repository.recover()
             return None
 
     async def _from_phase7(
@@ -199,15 +207,11 @@ class GroundTruthLoader:
                     outcomes = memory["outcomes"]
                     # Use the first outcome
                     outcome = outcomes[0]
-                    root_causes = memory.get("root_causes", [])
                     applied_mits = memory.get("applied_mitigations", [])
 
                     label = GroundTruthLabel(
-                        root_cause=(
-                            root_causes[0].get("classification")
-                            if root_causes
-                            else None
-                        ),
+                        # RootCause nodes are Phase 5 predictions, NOT labels.
+                        root_cause=None,
                         preferred_mitigation=(
                             applied_mits[0].get("description")
                             if applied_mits
@@ -228,10 +232,11 @@ class GroundTruthLoader:
                 sync_data = await self._phase7_client.get_mission_outcomes(
                     mission_id
                 )
-                if sync_data and sync_data.get("status") == "complete":
+                outcomes = (sync_data or {}).get("outcomes", [])
+                if outcomes:
                     return GroundTruthResult(
                         label=GroundTruthLabel(
-                            outcome=sync_data.get("status"),
+                            outcome=outcomes[0].get("status"),
                             source=GroundTruthSource.MISSION_OUTCOME,
                             labeled_by="phase7",
                         ),

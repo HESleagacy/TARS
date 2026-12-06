@@ -52,6 +52,10 @@ class LearningRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def recover(self) -> None:
+        """Clear an aborted transaction before continuing the learning run."""
+        await self._session.rollback()
+
     # -----------------------------------------------------------------------
     # Learning Runs
     # -----------------------------------------------------------------------
@@ -263,6 +267,7 @@ class LearningRepository:
         self,
         candidate: CandidateKnowledge,
         evidence_items: list[LearningEvidence],
+        commit: bool = True,
     ) -> tuple[str, bool]:
         """
         Upsert a candidate by dedupe key.
@@ -371,7 +376,8 @@ class LearningRepository:
                 },
             )
 
-        await self._session.commit()
+        if commit:
+            await self._session.commit()
 
         is_new = existing is None
         logger.info(
@@ -387,6 +393,7 @@ class LearningRepository:
         run_id: str,
         candidate_id: str,
         action: RunCandidateAction,
+        commit: bool = True,
     ) -> None:
         """Link a candidate to a learning run with an action."""
         now = datetime.now(timezone.utc)
@@ -408,7 +415,22 @@ class LearningRepository:
                 "created_at": now,
             },
         )
+        if commit:
+            await self._session.commit()
+
+    async def persist_candidate_for_run(
+        self, run_id: str, candidate: CandidateKnowledge,
+        evidence_items: list[LearningEvidence],
+    ) -> tuple[str, bool]:
+        """Candidate, evidence, supersession and run linkage commit together."""
+        candidate_id, is_new = await self.upsert_candidate(candidate, evidence_items, commit=False)
+        await self.link_candidate_to_run(
+            run_id, candidate_id,
+            RunCandidateAction.PROPOSED if is_new else RunCandidateAction.UPDATED,
+            commit=False,
+        )
         await self._session.commit()
+        return candidate_id, is_new
 
     async def get_candidate(
         self,

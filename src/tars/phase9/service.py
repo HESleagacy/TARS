@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from .config import settings
-from .evaluator import Evaluator
+from .evaluator import Evaluator, normalize_root_cause, normalize_mitigation, get_root_cause_family
 from .ground_truth import GroundTruthLoader, GroundTruthResult
 from .models import (
     BatchEvaluationResponse,
@@ -121,7 +121,10 @@ class EvaluationService:
             reasoning=reasoning,
             ground_truth=ground_truth,
             incident=incident,
-            similar_evaluations=await self._load_similar_evaluations(request),
+            similar_evaluations=(
+                await self._load_similar_evaluations(request, incident)
+                if request.evaluate_consistency else []
+            ),
             evaluate_consistency=request.evaluate_consistency,
         )
 
@@ -160,6 +163,11 @@ class EvaluationService:
             incident_id=request.incident_id,
             reasoning_id=request.reasoning_id,
             trace_id=request.trace_id,
+            incident_type=(incident or {}).get("incident_type"),
+            severity=(incident or {}).get("severity"),
+            predicted_root_cause=normalize_root_cause(reasoning.get("root_cause", "")) or None,
+            predicted_mitigation=normalize_mitigation(reasoning.get("recommendation", "")) or None,
+            root_cause_family=get_root_cause_family(normalize_root_cause(reasoning.get("root_cause", ""))),
             metrics=metrics,
             overall_score=overall_score,
             false_positive=false_positive,
@@ -177,6 +185,7 @@ class EvaluationService:
             else:
                 await self._repository.save_evaluation(result)
         except Exception as exc:
+            await self._repository.recover()
             logger.error(
                 "Failed to persist evaluation '%s': %s",
                 evaluation_id,
@@ -202,6 +211,9 @@ class EvaluationService:
             mission_id=result.mission_id,
             incident_id=result.incident_id,
             reasoning_id=result.reasoning_id,
+            trace_id=result.trace_id,
+            incident_type=result.incident_type,
+            severity=result.severity,
             overall_score=result.overall_score,
             false_positive=result.false_positive,
             false_negative=result.false_negative,
@@ -244,6 +256,7 @@ class EvaluationService:
                 )
                 succeeded += 1
             except Exception as exc:
+                await self._repository.recover()
                 logger.warning(
                     "Batch item %d failed: %s", i, exc
                 )
@@ -370,19 +383,25 @@ class EvaluationService:
     async def _load_similar_evaluations(
         self,
         request: EvaluationRequest,
+        incident: Optional[dict[str, Any]] = None,
     ) -> list[dict[str, Any]]:
         """Load similar evaluated cases for consistency scoring."""
+        if not incident or not incident.get("incident_type") or not incident.get("severity"):
+            return []
         try:
             return await self._repository.get_similar_evaluations(
-                incident_type="",  # Will match all for now
-                severity="",
+                incident_type=incident["incident_type"],
+                severity=incident["severity"],
                 root_cause_family=None,
+                exclude_reasoning_id=request.reasoning_id,
+                exclude_incident_id=request.incident_id,
                 limit=settings.EVALUATION_SIMILARITY_LIMIT,
             )
         except Exception as exc:
             logger.warning(
                 "Failed to load similar evaluations: %s", exc
             )
+            await self._repository.recover()
             return []
 
     async def _evaluate_false_negative(
@@ -396,7 +415,7 @@ class EvaluationService:
         Loads all incidents and reasoning results for the mission,
         then delegates to the evaluator's score_false_negative().
         """
-        if not ground_truth.has_evidence:
+        if not ground_truth.has_evidence or self._phase4_client is None or self._phase5_client is None:
             return None
 
         # Load all incidents for the mission
@@ -410,6 +429,7 @@ class EvaluationService:
                 logger.warning(
                     "Failed to load incidents for FN scoring: %s", exc
                 )
+                return None
 
         # Load all reasoning results for the mission
         reasoning_results: list[dict[str, Any]] = []
@@ -423,6 +443,7 @@ class EvaluationService:
                     "Failed to load reasoning results for FN scoring: %s",
                     exc,
                 )
+                return None
 
         return self._evaluator.score_false_negative(
             mission_id=request.mission_id,

@@ -186,6 +186,7 @@ class LearningEvidence(BaseModel):
         default=None,
         description="Incident identifier.",
     )
+    incident_family: Optional[str] = Field(default=None, description="Explicit upstream incident type; never inferred from IDs.")
     reasoning_id: Optional[str] = Field(
         default=None,
         description="Reasoning result identifier.",

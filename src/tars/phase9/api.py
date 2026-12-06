@@ -17,8 +17,9 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 from typing import Optional
+from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
@@ -261,6 +262,25 @@ async def evaluate_batch(
 # ---------------------------------------------------------------------------
 # Get Evaluation
 # ---------------------------------------------------------------------------
+@app.get("/api/v1/evaluations/recent")
+async def recent_evaluations(
+    since: Optional[datetime] = None,
+    until: Optional[datetime] = None,
+    limit: int = Query(default=100, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Discover evaluations through a bounded, ordered service contract."""
+    if since and since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    if until and until.tzinfo is None:
+        until = until.replace(tzinfo=timezone.utc)
+    if since and until and since > until:
+        raise HTTPException(status_code=422, detail="since must not exceed until")
+    evaluations = await EvaluationRepository(session).list_recent(since, until, limit, offset)
+    return {"evaluations": evaluations, "total": len(evaluations)}
+
+
 @app.get(
     "/api/v1/evaluations/{evaluation_id}",
     response_model=EvaluationResponse,

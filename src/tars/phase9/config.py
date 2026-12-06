@@ -33,7 +33,7 @@ class Settings:
     )
 
     # Evaluator version stamped on results
-    EVALUATION_VERSION: str = os.getenv("EVALUATION_VERSION", "v1.0")
+    EVALUATION_VERSION: str = os.getenv("EVALUATION_VERSION", "v1.1")
 
     # API server
     EVALUATION_API_HOST: str = os.getenv("EVALUATION_API_HOST", "127.0.0.1")
