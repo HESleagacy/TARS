@@ -11,7 +11,7 @@
 # MAVSDK -- Python SDK for MAVLink drone communication
 # This is how your Python code talks to PX4 autopilot
 # It uses gRPC internally to communicate with a MAVSDK server process
-mavsdk>=2.0.0
+# Simulator-only dependency lives in requirements-simulation.txt.
 
 # Pydantic -- Data validation and JSON serialization
 # We use this to define strict telemetry data models

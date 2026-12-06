@@ -173,7 +173,7 @@ class TelemetryCollector:
         async for battery in self.drone.telemetry.battery():
             self._battery = BatteryData(
                 voltage_v=battery.voltage_v,
-                remaining_percent=battery.remaining_percent * 100,  # MAVSDK returns 0-1
+                remaining_percent=battery.remaining_percent,  # MAVSDK 3.17.4: 0-100
             )
 
     async def _watch_gps_info(self):

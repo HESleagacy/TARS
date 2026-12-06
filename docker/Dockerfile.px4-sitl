@@ -33,10 +33,15 @@ RUN git clone --recursive --depth 1 --branch v1.15.4 \
 # Set working directory to PX4 source
 WORKDIR ${PX4_HOME}
 
-# Build PX4 SITL with Gazebo Classic (gz = gazebo classic target)
+# Build PX4 SITL with modern Gazebo, provided by the Jammy base image.
 # This compiles the PX4 firmware to run on your CPU instead of on a flight controller chip
-# 'make px4_sitl gazebo-classic' builds both PX4 and the Gazebo plugin that connects them
-RUN make px4_sitl gazebo-classic
+# Build only: the gz_x500 target launches PX4 even with DONT_RUN set.
+RUN make px4_sitl
+
+# Signals during startup can interrupt poll under emulation. Retry rather
+# than exiting the command server and deleting its socket.
+COPY fix_px4_poll.py /opt/fix_px4_poll.py
+RUN python3 /opt/fix_px4_poll.py && make px4_sitl
 
 # Headless mode -- tells Gazebo not to start its 3D GUI
 # This saves ~1GB RAM and avoids needing GPU passthrough in Docker
@@ -48,6 +53,6 @@ ENV HEADLESS=1
 EXPOSE 14540/udp
 EXPOSE 14550/udp
 
-# Default command: launch PX4 SITL with Gazebo Classic
-# 'make px4_sitl gazebo-classic' starts both PX4 and Gazebo, connected via shared memory
-CMD ["make", "px4_sitl", "gazebo-classic"]
+# Default command: launch PX4 SITL with the Gazebo X500 model.
+ENV PX4_SIM_MODEL=gz_x500
+CMD ["/root/PX4-Autopilot/build/px4_sitl_default/bin/px4", "-d"]

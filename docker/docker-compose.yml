@@ -26,7 +26,8 @@ services:
     # Host networking -- simplest way to expose MAVLink UDP ports
     # PX4 SITL broadcasts on 14540 and 14550, and with host networking
     # your host machine can receive these broadcasts directly
-    network_mode: host
+    ports:
+      - "127.0.0.1:14540:14540/udp"
     
     # Environment variables
     environment:
@@ -47,7 +48,7 @@ services:
     restart: unless-stopped
     
     # Privileged mode needed for some PX4 SITL operations
-    privileged: true
+    # For portable missions use the root compose.simulation.yaml namespace setup.
 
   # ===========================================================================
   # Phase 2 -- PostgreSQL (Mission Replay Store)
@@ -82,10 +83,10 @@ services:
   redis:
     image: redis:7-alpine
     container_name: tars-redis
-    ports:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
       - "127.0.0.1:6379:6379"
     restart: unless-stopped
     healthcheck:
