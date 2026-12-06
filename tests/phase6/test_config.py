@@ -56,9 +56,9 @@ class TestPhoenixSettingsDefaults:
         assert settings.PROJECT_NAME == "tars-phase5-reasoning"
 
     @patch.dict(os.environ, {}, clear=True)
-    def test_default_content_mode_is_full(self):
+    def test_default_content_mode_is_metadata(self):
         settings = PhoenixSettings()
-        assert settings.CONTENT_MODE == ContentMode.FULL
+        assert settings.CONTENT_MODE == ContentMode.METADATA
 
     @patch.dict(os.environ, {}, clear=True)
     def test_default_export_timeout(self):
@@ -115,9 +115,9 @@ class TestPhoenixSettingsEnvironment:
         assert settings.CONTENT_MODE == ContentMode.DISABLED
 
     @patch.dict(os.environ, {"PHOENIX_CONTENT_MODE": "invalid_mode"})
-    def test_invalid_content_mode_falls_back_to_full(self):
+    def test_invalid_content_mode_falls_back_to_metadata(self):
         settings = PhoenixSettings()
-        assert settings.CONTENT_MODE == ContentMode.FULL
+        assert settings.CONTENT_MODE == ContentMode.METADATA
 
     @patch.dict(os.environ, {"PHOENIX_EXPORT_TIMEOUT_SECONDS": "10.0"})
     def test_custom_export_timeout(self):

@@ -43,6 +43,7 @@ def make_evaluation(
     evaluation_id: Optional[str] = None,
     mission_id: str = "mission_test_001",
     incident_id: str = "inc_test_001",
+    incident_type: str = "navigation_instability",
     reasoning_id: str = "reason_test_001",
     trace_id: Optional[str] = None,
     overall_score: float = 0.85,
@@ -61,6 +62,7 @@ def make_evaluation(
         "evaluation_id": evaluation_id,
         "mission_id": mission_id,
         "incident_id": incident_id,
+        "incident_type": incident_type,
         "reasoning_id": reasoning_id,
         "trace_id": trace_id,
         "overall_score": overall_score,
@@ -110,6 +112,7 @@ def make_evaluation_set(
             make_evaluation(
                 mission_id=mission_id,
                 incident_id=f"{incident_family}_inc_{i:03d}",
+                incident_type=incident_family,
                 reasoning_id=f"reason_{i:03d}",
                 overall_score=overall_score,
                 root_cause_label=root_cause_label,
@@ -126,6 +129,7 @@ def make_evidence(
     evidence_id: Optional[str] = None,
     mission_id: str = "mission_test_001",
     incident_id: str = "inc_test_001",
+    incident_family: str = "navigation_instability",
     reasoning_id: str = "reason_test_001",
     evaluation_id: str = "eval_test_001",
     trace_id: Optional[str] = None,
@@ -155,6 +159,7 @@ def make_evidence(
         evidence_id=evidence_id,
         mission_id=mission_id,
         incident_id=incident_id,
+        incident_family=incident_family,
         reasoning_id=reasoning_id,
         evaluation_id=evaluation_id,
         trace_id=trace_id,
@@ -191,6 +196,7 @@ def make_evidence_set(
             make_evidence(
                 mission_id=mission_id,
                 incident_id=f"{incident_family}_inc_{i:03d}",
+                incident_family=incident_family,
                 reasoning_id=f"reason_{i:03d}",
                 evaluation_id=f"eval_{i:03d}",
                 root_cause=root_cause,
@@ -337,6 +343,10 @@ class FakeRepository:
         self._evidence: dict[str, list[LearningEvidence]] = {}
         self._run_candidates: dict[str, list[tuple[str, str]]] = {}
 
+    async def recover(self):
+        """In-memory writes do not leave an aborted SQL transaction."""
+        return None
+
     async def create_run(
         self, run_id, filters, learning_version, dry_run=False
     ):
@@ -418,6 +428,14 @@ class FakeRepository:
         if run_id not in self._run_candidates:
             self._run_candidates[run_id] = []
         self._run_candidates[run_id].append((candidate_id, action.value))
+
+    async def persist_candidate_for_run(self, run_id, candidate, evidence_items):
+        candidate_id, is_new = await self.upsert_candidate(candidate, evidence_items)
+        await self.link_candidate_to_run(
+            run_id, candidate_id,
+            RunCandidateAction.PROPOSED if is_new else RunCandidateAction.UPDATED,
+        )
+        return candidate_id, is_new
 
     async def get_candidate(self, candidate_id):
         c = self._candidates.get(candidate_id)

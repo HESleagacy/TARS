@@ -162,7 +162,7 @@ async def test_duplicate_import_with_overwrite(db_session):
 
 async def test_import_missing_file(db_session):
     """Importing a non-existent file raises ImportError."""
-    with pytest.raises(ImportError, match="File not found"):
+    with pytest.raises(ImportError, match="Unable to read"):
         await import_mission(db_session, "nonexistent_file.json")
 
 
@@ -174,7 +174,7 @@ async def test_import_invalid_json(db_session):
         f.write("not valid json {{{")
         path = f.name
 
-    with pytest.raises(ImportError, match="Failed to read JSON"):
+    with pytest.raises(ImportError, match="Unable to read"):
         await import_mission(db_session, path)
 
     os.unlink(path)
@@ -188,7 +188,7 @@ async def test_import_invalid_schema(db_session):
         json.dump({"not": "a mission"}, f)
         path = f.name
 
-    with pytest.raises(ImportError, match="Validation failed"):
+    with pytest.raises(ImportError, match="failed schema validation"):
         await import_mission(db_session, path)
 
     os.unlink(path)

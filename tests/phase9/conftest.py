@@ -294,6 +294,10 @@ class FakeRepository:
         self._evaluations: dict[str, dict] = {}
         self._labels: list[dict] = []
 
+    async def recover(self):
+        """In-memory writes do not leave an aborted SQL transaction."""
+        return None
+
     async def find_existing_evaluation(
         self, mission_id, incident_id, reasoning_id, evaluator_version
     ):
@@ -331,7 +335,8 @@ class FakeRepository:
 
     async def get_similar_evaluations(
         self, incident_type, severity, root_cause_family,
-        exclude_evaluation_id=None, limit=20
+        exclude_evaluation_id=None, limit=20,
+        exclude_reasoning_id=None, exclude_incident_id=None
     ):
         return []
 

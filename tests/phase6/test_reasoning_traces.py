@@ -45,14 +45,12 @@ from .conftest import make_battery_incident, make_incident
 # =============================================================================
 
 def _redis_is_reachable(host: str = "localhost", port: int = 6379) -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=2.0):
-            return True
-    except OSError:
-        return False
+    from tests.infrastructure import redis_available
+    return redis_available()
 
 
-_TEST_REDIS_URL = "redis://localhost:6379/15"
+from tests.infrastructure import REDIS_TEST_URL
+_TEST_REDIS_URL = REDIS_TEST_URL
 
 requires_redis = pytest.mark.skipif(
     not _redis_is_reachable(),
@@ -94,7 +92,10 @@ async def traced_service(
         provider=fake_provider,
     )
 
-    yield service, mock_client, fake_provider, store, in_memory_exporter
+    # Capture policy must be explicit in this fixture; the container deployment
+    # intentionally defaults to metadata-only regardless of tracing enablement.
+    with patch("tars.phase6.config.phoenix_settings", tracing_settings_enabled):
+        yield service, mock_client, fake_provider, store, in_memory_exporter
 
     await store.redis.flushdb()
     await store.close()
@@ -410,7 +411,7 @@ class TestGeminiSpanAttributes:
         await service.analyze_incident("test_mission", "inc_test123")
 
         gemini = _get_span_by_name(exporter, attrs.SPAN_GEMINI_GENERATE)
-        assert gemini.attributes[attrs.OI_LLM_PROVIDER] == "google"
+        assert gemini.attributes[attrs.OI_LLM_PROVIDER] == "groq"
 
     @pytest.mark.asyncio
     async def test_gemini_span_has_prompt_version(self, traced_service):

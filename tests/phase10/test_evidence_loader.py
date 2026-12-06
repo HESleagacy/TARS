@@ -259,10 +259,12 @@ class TestEvidenceLoader:
                 make_evaluation(
                     mission_id="mission_fam",
                     incident_id="nav_inc_001",
+                    incident_type="nav",
                 ),
                 make_evaluation(
                     mission_id="mission_fam",
                     incident_id="battery_inc_001",
+                    incident_type="battery",
                 ),
             ],
         }

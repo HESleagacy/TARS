@@ -75,6 +75,14 @@ def _require_postgres():
         pytest.skip(f"PostgreSQL not reachable at {_pg_host}:{_pg_port}")
 
 
+@pytest.fixture(autouse=True)
+def isolated_import_directory(tmp_path, monkeypatch):
+    """Exercise the real import sandbox without writing into the source tree."""
+    from tars.phase2.config import settings
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "OUTPUT_DIR", str(tmp_path))
+
+
 # ---------------------------------------------------------------------------
 # Ensure the test database exists (create it if needed)
 # ---------------------------------------------------------------------------

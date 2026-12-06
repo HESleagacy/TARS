@@ -70,9 +70,9 @@ class TestSettings:
         assert s.EVALUATION_ENABLED is True
 
     def test_default_version(self):
-        """Default evaluator version should be v1.0."""
+        """Repaired scoring uses a new evaluator version."""
         s = Settings()
-        assert s.EVALUATION_VERSION == "v1.0"
+        assert s.EVALUATION_VERSION == "v1.1"
 
     def test_default_batch_limit(self):
         """Default batch limit should be 50."""

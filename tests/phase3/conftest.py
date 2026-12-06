@@ -13,6 +13,7 @@ to avoid destroying development data. They skip if Redis is not reachable.
 from __future__ import annotations
 
 import socket
+from tests.infrastructure import REDIS_TEST_URL, redis_available
 from datetime import datetime, timezone, timedelta
 from typing import Any
 from unittest.mock import AsyncMock
@@ -33,7 +34,7 @@ from tars.phase3.store import StateStore
 # ---------------------------------------------------------------------------
 # Redis connectivity check
 # ---------------------------------------------------------------------------
-TEST_REDIS_URL = "redis://localhost:6379/15"
+TEST_REDIS_URL = REDIS_TEST_URL
 
 
 def _redis_is_reachable(host: str = "localhost", port: int = 6379, timeout: float = 2.0) -> bool:
@@ -45,7 +46,7 @@ def _redis_is_reachable(host: str = "localhost", port: int = 6379, timeout: floa
         return False
 
 
-_REDIS_AVAILABLE = _redis_is_reachable()
+_REDIS_AVAILABLE = redis_available()
 
 
 # ---------------------------------------------------------------------------
