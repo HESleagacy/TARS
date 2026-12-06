@@ -63,14 +63,15 @@ class StateClient:
         """
         url = f"{self._base_url}/api/v1/state/{mission_id}/timeline"
         all_states: list[dict[str, Any]] = []
-        cursor_from_ms = from_ms
+        offset = 0
         total_reported: int | None = None
 
         async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
             while True:
                 params: dict[str, Any] = {
-                    "from_ms": cursor_from_ms,
+                    "from_ms": from_ms,
                     "limit": page_size,
+                    "offset": offset,
                 }
                 if to_ms is not None:
                     params["to_ms"] = to_ms
@@ -92,17 +93,8 @@ class StateClient:
                 if len(page_states) < page_size:
                     break
 
-                # Advance cursor past the last state we received
-                last_ms = page_states[-1].get("elapsed_ms", cursor_from_ms)
-                next_from = last_ms + 1
-                if next_from <= cursor_from_ms:
-                    # Safety: avoid infinite loop if elapsed_ms doesn't advance
-                    logger.warning(
-                        "Pagination stalled at from_ms=%d for mission '%s'",
-                        cursor_from_ms, mission_id,
-                    )
-                    break
-                cursor_from_ms = next_from
+                # Offset preserves all states sharing the page's final millisecond.
+                offset += len(page_states)
 
         return {
             "mission_id": mission_id,

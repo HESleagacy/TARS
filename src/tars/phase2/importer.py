@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import json
 import logging
+import asyncio
+import os
+import stat
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -26,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tars.phase1.models.telemetry import MissionTelemetry
 
 from .models.db import FaultEvent, Mission, TelemetryEvent
+from .config import settings
 
 logger = logging.getLogger("phase2.importer")
 
@@ -60,19 +64,31 @@ async def import_mission(
         ImportError:          If the file cannot be read or validated.
         DuplicateMissionError: If mission_id exists and overwrite is False.
     """
-    path = Path(file_path)
+    path = Path(file_path).resolve()
+    root = Path(settings.OUTPUT_DIR).resolve()
 
     # ------------------------------------------------------------------
     # 1. Read JSON file
     # ------------------------------------------------------------------
-    if not path.exists():
-        raise ImportError(f"File not found: {file_path}")
+    if not path.is_relative_to(root) or path.suffix.lower() != ".json":
+        raise ImportError("Import requires a JSON file inside OUTPUT_DIR")
 
     try:
-        raw_json = path.read_text(encoding="utf-8")
+        def read_bounded() -> str:
+            # Reject symlinks/devices and limit bytes actually read, not just stat size.
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > settings.IMPORT_MAX_BYTES:
+                    raise ImportError("Import file is not regular or exceeds IMPORT_MAX_BYTES")
+                content = stream.read(settings.IMPORT_MAX_BYTES + 1)
+                if len(content) > settings.IMPORT_MAX_BYTES:
+                    raise ImportError("Import file exceeds IMPORT_MAX_BYTES")
+                return content.decode("utf-8")
+        raw_json = await asyncio.to_thread(read_bounded)
         data = json.loads(raw_json)
-    except (json.JSONDecodeError, OSError) as exc:
-        raise ImportError(f"Failed to read JSON file: {exc}") from exc
+    except (json.JSONDecodeError, OSError, UnicodeError) as exc:
+        raise ImportError("Unable to read a valid mission JSON file") from exc
 
     # ------------------------------------------------------------------
     # 2. Validate with Phase 1 MissionTelemetry model
@@ -80,7 +96,7 @@ async def import_mission(
     try:
         mission_data = MissionTelemetry.model_validate(data)
     except Exception as exc:
-        raise ImportError(f"Validation failed: {exc}") from exc
+        raise ImportError("Mission JSON failed schema validation") from exc
 
     mission_id = mission_data.mission_id
 

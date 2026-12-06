@@ -95,71 +95,48 @@ def _run_statistical_detection(
     if len(states) < 2:
         return
 
-    # -- Battery drop rate ------------------------------------------------
-    battery_pcts = [
-        s.get("metrics", {}).get("battery_percent")
-        for s in states
-    ]
-    elapsed_vals = [s.get("elapsed_ms", 0) for s in states]
+    indexed = {(kind, match.sequence): match for kind, matches in matches_by_type.items() for match in matches}
 
-    # Only run if we have numeric battery data
-    if all(v is not None for v in battery_pcts):
-        evidence = detect_battery_drop_rate(
-            battery_percents=battery_pcts,  # type: ignore[arg-type]
-            elapsed_ms_values=elapsed_vals,
-        )
-        if evidence:
-            # Attach evidence to the first state where a fast drop was seen
-            # by creating a synthetic RuleMatch
-            matches_by_type[IncidentType.BATTERY_DEGRADATION].append(
-                RuleMatch(
-                    incident_type=IncidentType.BATTERY_DEGRADATION,
-                    severity=Severity.HIGH,
-                    sequence=states[0].get("sequence", 0),
-                    elapsed_ms=states[0].get("elapsed_ms", 0),
-                    phase=states[0].get("phase", "unknown"),
-                    evidence=evidence,
-                    risk=states[0].get("risk", 0.0),
+    def attach(indexes: range, kind: IncidentType, severity: Severity, evidence: list[str]) -> None:
+        """Anchor evidence to its actual samples; count each sample once."""
+        for index in indexes:
+            state = states[index]
+            sequence = state.get("sequence", index)
+            existing = indexed.get((kind, sequence))
+            if existing is not None:
+                existing.evidence = list(dict.fromkeys(existing.evidence + evidence))
+                existing.severity = _max_severity(existing.severity, severity)
+            else:
+                match = RuleMatch(
+                    incident_type=kind, severity=severity, sequence=sequence,
+                    elapsed_ms=state.get("elapsed_ms", 0),
+                    phase=state.get("phase", "unknown"),
+                    evidence=evidence, risk=state.get("risk", 0.0),
                 )
-            )
+                matches_by_type[kind].append(match)
+                indexed[kind, sequence] = match
 
-    # -- Altitude oscillation ---------------------------------------------
-    altitudes = [
-        s.get("metrics", {}).get("relative_altitude_m")
-        for s in states
-    ]
-    if all(v is not None for v in altitudes):
-        evidence = detect_altitude_oscillation(
-            altitudes=altitudes,  # type: ignore[arg-type]
-        )
+    for i in range(1, len(states)):
+        pair = states[i - 1:i + 1]
+        battery = [s.get("metrics", {}).get("battery_percent") for s in pair]
+        if all(v is not None for v in battery):
+            evidence = detect_battery_drop_rate(battery, [s.get("elapsed_ms", 0) for s in pair])
+            if evidence:
+                attach(range(i - 1, i + 1), IncidentType.BATTERY_DEGRADATION, Severity.HIGH, evidence)
+
+    # Evaluate each bounded window independently instead of moving all matches
+    # back to the beginning of the mission.
+    altitude_window = min(10, len(states))
+    for i in range(len(states) - altitude_window + 1):
+        values = [s.get("metrics", {}).get("relative_altitude_m") for s in states[i:i + altitude_window]]
+        if all(v is not None for v in values):
+            evidence = detect_altitude_oscillation(values)
+            if evidence:
+                attach(range(i, i + altitude_window), IncidentType.ALTITUDE_INSTABILITY, Severity.MEDIUM, evidence)
+    for i in range(len(states) - 5 + 1):
+        evidence = detect_sustained_risk([s.get("risk", 0.0) for s in states[i:i + 5]])
         if evidence:
-            matches_by_type[IncidentType.ALTITUDE_INSTABILITY].append(
-                RuleMatch(
-                    incident_type=IncidentType.ALTITUDE_INSTABILITY,
-                    severity=Severity.MEDIUM,
-                    sequence=states[0].get("sequence", 0),
-                    elapsed_ms=states[0].get("elapsed_ms", 0),
-                    phase=states[0].get("phase", "unknown"),
-                    evidence=evidence,
-                    risk=states[0].get("risk", 0.0),
-                )
-            )
-
-    # -- Sustained risk ---------------------------------------------------
-    risk_vals = [s.get("risk", 0.0) for s in states]
-    evidence = detect_sustained_risk(risk_values=risk_vals)
-    if evidence:
-        matches_by_type[IncidentType.HIGH_RISK_STATE].append(
-            RuleMatch(
-                incident_type=IncidentType.HIGH_RISK_STATE,
-                severity=Severity.HIGH,
-                sequence=states[0].get("sequence", 0),
-                elapsed_ms=states[0].get("elapsed_ms", 0),
-                phase=states[0].get("phase", "unknown"),
-                evidence=evidence,
-                risk=max(risk_vals),
-            )
-        )
+            attach(range(i, i + 5), IncidentType.HIGH_RISK_STATE, Severity.HIGH, evidence)
 
 
 def detect_incidents(
@@ -207,19 +184,14 @@ def detect_incidents(
         runs = _group_into_runs(matches, max_gap_ms)
 
         # Apply persistence threshold and create incidents
-        effective_min = 1 if _any_immediate(matches) else min_states
-        # For battery unstable, min_states = 1
-        if incident_type == IncidentType.BATTERY_DEGRADATION:
-            for m in matches:
-                if m.severity in (Severity.HIGH, Severity.CRITICAL):
-                    effective_min = 1
-                    break
-
         for run in runs:
-            run_min = effective_min
+            run_min = min_states
             # Check if any match in this run is immediate
             for m in run:
-                if _is_immediate(m):
+                if _is_immediate(m) or (
+                    incident_type == IncidentType.BATTERY_DEGRADATION
+                    and m.severity in (Severity.HIGH, Severity.CRITICAL)
+                ):
                     run_min = 1
                     break
 

@@ -172,10 +172,11 @@ async def get_timeline(
     from_ms: int = Query(default=0, ge=0),
     to_ms: Optional[int] = Query(default=None, ge=0),
     limit: int = Query(default=1000, ge=1, le=10000),
+    offset: int = Query(default=0, ge=0),
 ):
     """Return state snapshots ordered by elapsed time within a range."""
     service = get_service()
-    return await service.get_timeline(mission_id, from_ms, to_ms, limit)
+    return await service.get_timeline(mission_id, from_ms, to_ms, limit, offset)
 
 
 # ---------------------------------------------------------------------------

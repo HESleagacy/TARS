@@ -82,11 +82,6 @@ class StateService:
             ProcessResponse with processing results.
         """
         started_at = datetime.now(timezone.utc).isoformat()
-        # Only update current state for full replays or when overwriting,
-        # to prevent partial window replays from corrupting current state.
-        is_full_replay = (from_ms == 0 and to_ms is None)
-        should_update_current = is_full_replay or overwrite
-
         try:
             # Step 1: Set status to processing
             await self.store.set_status(
@@ -97,18 +92,6 @@ class StateService:
                 started_at=started_at,
             )
 
-            # Step 2: Optionally clear existing state
-            if overwrite:
-                await self.store.clear_mission_state(mission_id)
-                # Re-set status after clear
-                await self.store.set_status(
-                    mission_id,
-                    ProcessingStatus.PROCESSING,
-                    frames_processed="0",
-                    frames_failed="0",
-                    started_at=started_at,
-                )
-
             # Step 3: Fetch replay frames from Phase 2
             replay = await self.replay_client.fetch_replay(
                 mission_id=mission_id,
@@ -118,6 +101,7 @@ class StateService:
             )
 
             if not replay.frames:
+                await self.store.replace_states(mission_id, [], from_ms, to_ms, overwrite)
                 await self.store.set_status(
                     mission_id,
                     ProcessingStatus.COMPLETE,
@@ -137,18 +121,13 @@ class StateService:
             processor = StateProcessor(mission_id)
             states_written = 0
             frames_failed = 0
+            snapshots: list[StateSnapshot] = []
 
             for frame in replay.frames:
                 try:
                     snapshot = processor.process_frame(frame)
 
-                    # Write to timeline
-                    await self.store.append_state(mission_id, snapshot)
-
-                    # Update current state only for full replays or overwrite
-                    if should_update_current:
-                        await self.store.set_current_state(mission_id, snapshot)
-
+                    snapshots.append(snapshot)
                     states_written += 1
                 except Exception as exc:
                     frames_failed += 1
@@ -160,6 +139,11 @@ class StateService:
                     )
                     # Continue processing remaining frames
 
+            # Preserve the prior complete window if any frame failed validation.
+            if frames_failed == 0:
+                await self.store.replace_states(mission_id, snapshots, from_ms, to_ms, overwrite)
+            else:
+                states_written = 0
             # Step 7: Determine final status
             completed_at = datetime.now(timezone.utc).isoformat()
             if frames_failed > 0 and states_written == 0:
@@ -223,10 +207,11 @@ class StateService:
         from_ms: int = 0,
         to_ms: Optional[int] = None,
         limit: int = 1000,
+        offset: int = 0,
     ) -> TimelineResponse:
         """Get state timeline for a mission within a time range."""
         states = await self.store.get_timeline(
-            mission_id, from_ms, to_ms, limit
+            mission_id, from_ms, to_ms, limit, offset
         )
         return TimelineResponse(
             mission_id=mission_id,

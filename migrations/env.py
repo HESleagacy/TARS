@@ -18,7 +18,7 @@ from tars.phase2.models.db import Base
 config = context.config
 
 # Override sqlalchemy.url with the Phase 2 config value (sync driver)
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL_SYNC)
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL_SYNC.replace("%", "%%"))
 
 # Set up Python logging from alembic.ini
 if config.config_file_name is not None:

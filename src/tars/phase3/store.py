@@ -117,12 +117,38 @@ class StateStore:
             {state.model_dump_json(): score},
         )
 
+    async def replace_states(
+        self, mission_id: str, states: list[StateSnapshot],
+        from_ms: int = 0, to_ms: Optional[int] = None, overwrite: bool = True,
+    ) -> None:
+        """Atomically publish a successfully computed replay window."""
+        full = from_ms == 0 and to_ms is None
+        timeline = self._key(mission_id, "timeline")
+        async with self.redis.pipeline(transaction=True) as pipe:
+            if overwrite:
+                if full:
+                    pipe.delete(timeline)
+                else:
+                    pipe.zremrangebyscore(timeline, from_ms, "+inf" if to_ms is None else to_ms + 0.999999)
+            if states:
+                pipe.zadd(timeline, {
+                    state.model_dump_json(): state.elapsed_ms + state.sequence / 1_000_000
+                    for state in states
+                })
+            if full:
+                if states:
+                    pipe.set(self._key(mission_id, "current"), states[-1].model_dump_json())
+                elif overwrite:
+                    pipe.delete(self._key(mission_id, "current"))
+            await pipe.execute()
+
     async def get_timeline(
         self,
         mission_id: str,
         from_ms: int = 0,
         to_ms: Optional[int] = None,
         limit: int = 1000,
+        offset: int = 0,
     ) -> list[StateSnapshot]:
         """
         Read state snapshots from the timeline within a time range.
@@ -148,7 +174,7 @@ class StateStore:
             key,
             min=from_ms,
             max=max_score,
-            start=0,
+            start=offset,
             num=limit,
         )
 
