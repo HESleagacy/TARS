@@ -19,6 +19,7 @@ TARS-specific attributes set by Phase 6 instrumentation.
 from __future__ import annotations
 
 import logging
+import json
 from typing import Any, Optional, Protocol, runtime_checkable
 
 import httpx
@@ -272,37 +273,37 @@ class PhoenixTraceClient:
         if request.mission_id:
             conditions.append(
                 f'{{ attribute: {{ name: "{_ATTR_MAP["mission_id"]}", '
-                f'value: {{ stringValue: "{request.mission_id}" }} }} }}'
+                f'value: {{ stringValue: {json.dumps(request.mission_id)} }} }} }}'
             )
         if request.incident_id:
             conditions.append(
                 f'{{ attribute: {{ name: "{_ATTR_MAP["incident_id"]}", '
-                f'value: {{ stringValue: "{request.incident_id}" }} }} }}'
+                f'value: {{ stringValue: {json.dumps(request.incident_id)} }} }} }}'
             )
         if request.incident_type:
             conditions.append(
                 f'{{ attribute: {{ name: "{_ATTR_MAP["incident_type"]}", '
-                f'value: {{ stringValue: "{request.incident_type}" }} }} }}'
+                f'value: {{ stringValue: {json.dumps(request.incident_type)} }} }} }}'
             )
         if request.root_cause:
             conditions.append(
                 f'{{ attribute: {{ name: "{_ATTR_MAP["root_cause"]}", '
-                f'value: {{ stringValue: "{request.root_cause}" }} }} }}'
+                f'value: {{ stringValue: {json.dumps(request.root_cause)} }} }} }}'
             )
         if request.prompt_version:
             conditions.append(
                 f'{{ attribute: {{ name: "{_ATTR_MAP["prompt_version"]}", '
-                f'value: {{ stringValue: "{request.prompt_version}" }} }} }}'
+                f'value: {{ stringValue: {json.dumps(request.prompt_version)} }} }} }}'
             )
         if request.model:
             conditions.append(
                 f'{{ attribute: {{ name: "{_ATTR_MAP["model"]}", '
-                f'value: {{ stringValue: "{request.model}" }} }} }}'
+                f'value: {{ stringValue: {json.dumps(request.model)} }} }} }}'
             )
         if request.outcome:
             conditions.append(
                 f'{{ attribute: {{ name: "{_ATTR_MAP["outcome"]}", '
-                f'value: {{ stringValue: "{request.outcome}" }} }} }}'
+                f'value: {{ stringValue: {json.dumps(request.outcome)} }} }} }}'
             )
 
         # Time range filter
@@ -310,9 +311,9 @@ class PhoenixTraceClient:
         if request.from_time or request.to_time:
             parts = []
             if request.from_time:
-                parts.append(f'startTime: "{request.from_time}"')
+                parts.append(f'startTime: {json.dumps(request.from_time)}')
             if request.to_time:
-                parts.append(f'endTime: "{request.to_time}"')
+                parts.append(f'endTime: {json.dumps(request.to_time)}')
             time_range = f"timeRange: {{ {', '.join(parts)} }}"
 
         # Build the query
@@ -358,7 +359,7 @@ class PhoenixTraceClient:
             spans(
                 first: 50
                 filterConditions: [{{
-                    attribute: {{ name: "context.trace_id", value: {{ stringValue: "{trace_id}" }} }}
+                    attribute: {{ name: "context.trace_id", value: {{ stringValue: {json.dumps(trace_id)} }} }}
                 }}]
                 sort: {{ col: startTime, dir: asc }}
             ) {{
