@@ -14,6 +14,7 @@ import logging
 from typing import Any, Optional
 
 import httpx
+from tars.common.security import internal_headers
 
 from ..config import settings
 
@@ -57,7 +58,7 @@ class Phase7Client:
             Incident memory dict or None if not found.
         """
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/memory/incidents/{incident_id}"
                 )
@@ -83,7 +84,7 @@ class Phase7Client:
             Mission sync data or None if not found.
         """
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/memory/sync/{mission_id}"
                 )

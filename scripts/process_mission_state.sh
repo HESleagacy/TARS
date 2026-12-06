@@ -17,6 +17,7 @@
 # =============================================================================
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 if [ $# -lt 1 ]; then
     echo "Usage: $0 <mission_id>"
@@ -35,7 +36,7 @@ echo "================================"
 # Step 1: Trigger state processing
 echo ""
 echo ">>> POST /api/v1/state/process/$MISSION_ID"
-curl -s -X POST \
+tars_curl -s -X POST \
     "${STATE_API}/api/v1/state/process/${MISSION_ID}" \
     -H "Content-Type: application/json" \
     -d '{"overwrite": true}' | python3 -m json.tool
@@ -43,12 +44,12 @@ curl -s -X POST \
 # Step 2: Query current state
 echo ""
 echo ">>> GET /api/v1/state/$MISSION_ID/current"
-curl -s "${STATE_API}/api/v1/state/${MISSION_ID}/current" | python3 -m json.tool
+tars_curl -s "${STATE_API}/api/v1/state/${MISSION_ID}/current" | python3 -m json.tool
 
 # Step 3: Query processing status
 echo ""
 echo ">>> GET /api/v1/state/$MISSION_ID/status"
-curl -s "${STATE_API}/api/v1/state/${MISSION_ID}/status" | python3 -m json.tool
+tars_curl -s "${STATE_API}/api/v1/state/${MISSION_ID}/status" | python3 -m json.tool
 
 echo ""
 echo "=== Done ==="

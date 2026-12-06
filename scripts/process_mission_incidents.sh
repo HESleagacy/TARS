@@ -8,6 +8,7 @@
 #   - Phase 4 Incident API running (./scripts/start_incident_api.sh)
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 MISSION_ID="${1:?Usage: $0 <mission_id>}"
 API_URL="${INCIDENT_API_URL:-http://localhost:8003}"
@@ -15,7 +16,7 @@ API_URL="${INCIDENT_API_URL:-http://localhost:8003}"
 echo "Processing incidents for mission: ${MISSION_ID}"
 echo "Incident API: ${API_URL}"
 
-curl -s -X POST \
+tars_curl -s -X POST \
     "${API_URL}/api/v1/incidents/process/${MISSION_ID}" \
     -H "Content-Type: application/json" \
     -d '{}' | python3 -m json.tool

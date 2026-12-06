@@ -26,7 +26,7 @@ class Settings:
     PHASE3_API_URL: str = os.getenv("PHASE3_API_URL", "http://localhost:8002")
 
     # Incident Engine API server
-    INCIDENT_API_HOST: str = os.getenv("INCIDENT_API_HOST", "0.0.0.0")
+    INCIDENT_API_HOST: str = os.getenv("INCIDENT_API_HOST", "127.0.0.1")
     INCIDENT_API_PORT: int = int(os.getenv("INCIDENT_API_PORT", "8003"))
 
     # Redis key prefix

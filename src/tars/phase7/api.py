@@ -90,7 +90,7 @@ async def lifespan(app: FastAPI):
     _service = MemoryService()
 
     logger.info("Phase 7 Operational Memory API started")
-    logger.info("Neo4j: %s", settings.NEO4J_URI)
+    logger.info("Neo4j configured")
     logger.info("Phase 2 API: %s", settings.PHASE2_API_URL)
     logger.info("Phase 4 API: %s", settings.PHASE4_API_URL)
     logger.info("Phase 5 API: %s", settings.PHASE5_API_URL)
@@ -113,6 +113,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+from tars.common.security import secure_app
+secure_app(app)
 
 
 # ---------------------------------------------------------------------------

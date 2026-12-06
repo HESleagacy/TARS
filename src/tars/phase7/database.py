@@ -47,7 +47,7 @@ async def init_driver() -> AsyncDriver:
         settings.NEO4J_URI,
         auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
     )
-    logger.info("Neo4j driver initialized: %s", settings.NEO4J_URI)
+    logger.info("Neo4j driver initialized")
     return _driver
 
 

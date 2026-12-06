@@ -22,7 +22,7 @@ class Settings:
     # PostgreSQL connection (async driver)
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "postgresql+asyncpg://tars:tars@localhost:5432/tars",
+        "postgresql+asyncpg://localhost:5432/tars",
     )
 
     # Synchronous URL for Alembic migrations (replaces asyncpg with psycopg2)
@@ -31,7 +31,7 @@ class Settings:
         return self.DATABASE_URL.replace("+asyncpg", "")
 
     # FastAPI server
-    API_HOST: str = os.getenv("API_HOST", "0.0.0.0")
+    API_HOST: str = os.getenv("API_HOST", "127.0.0.1")
     API_PORT: int = int(os.getenv("API_PORT", "8000"))
 
     # Phase 1 output directory (where mission JSON files live)

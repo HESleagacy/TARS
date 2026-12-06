@@ -28,7 +28,9 @@ Usage::
 from __future__ import annotations
 
 import logging
+import copy
 from typing import Optional
+from tars.common.security import redact_secrets
 
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
@@ -40,6 +42,42 @@ from opentelemetry.sdk.trace.export import (
 )
 
 from .config import ContentMode, PhoenixSettings, phoenix_settings
+
+
+class RedactingExporter(SpanExporter):
+    """Sanitize every export boundary, including automatic exception events."""
+
+    def __init__(self, wrapped: SpanExporter) -> None:
+        self._wrapped = wrapped
+
+    def export(self, spans):
+        from opentelemetry.sdk.trace import Event
+        from opentelemetry.trace import Status
+
+        def safe(value):
+            if isinstance(value, str):
+                return redact_secrets(value)[:16000]
+            if isinstance(value, (list, tuple)):
+                return tuple(safe(item) for item in value)
+            return value
+
+        cleaned = []
+        for span in spans:
+            clone = copy.copy(span)
+            clone._attributes = {key: safe(value) for key, value in (span.attributes or {}).items()}
+            clone._events = tuple(Event(
+                event.name, {key: safe(value) for key, value in (event.attributes or {}).items()},
+                event.timestamp,
+            ) for event in span.events)
+            clone._status = Status(span.status.status_code, safe(span.status.description))
+            cleaned.append(clone)
+        return self._wrapped.export(cleaned)
+
+    def shutdown(self) -> None:
+        self._wrapped.shutdown()
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return self._wrapped.force_flush(timeout_millis)
 
 logger = logging.getLogger("phase6.tracing")
 
@@ -103,6 +141,7 @@ def init_tracing(
         else:
             span_exporter = _create_otlp_exporter(cfg)
 
+        span_exporter = RedactingExporter(span_exporter)
         # Add span processor
         # SimpleSpanProcessor is only used when a test exporter is injected.
         # Production always uses BatchSpanProcessor to avoid blocking

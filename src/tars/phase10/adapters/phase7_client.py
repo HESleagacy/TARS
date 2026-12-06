@@ -13,6 +13,7 @@ import logging
 from typing import Any, Optional
 
 import httpx
+from tars.common.security import internal_headers
 
 from ..config import settings
 
@@ -54,7 +55,7 @@ class Phase7Client:
         Returns incident facts, root causes, mitigations, and outcomes.
         """
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/memory/incidents/{incident_id}"
                 )
@@ -79,7 +80,7 @@ class Phase7Client:
         Returns mission sync data including outcomes and mitigations.
         """
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/memory/sync/{mission_id}"
                 )
@@ -105,7 +106,7 @@ class Phase7Client:
         Returns a list of similar incident summaries.
         """
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/memory/similar",
                     params={

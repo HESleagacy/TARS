@@ -11,18 +11,19 @@
 #   - GEMINI_API_KEY set for live reasoning (optional for startup)
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 cd "$PROJECT_DIR"
 
-HOST="${REASONING_API_HOST:-0.0.0.0}"
+HOST="${REASONING_API_HOST:-127.0.0.1}"
 PORT="${REASONING_API_PORT:-8004}"
 
 echo "Starting Phase 5 Gemini Reasoning API on ${HOST}:${PORT}..."
 echo "Phase 4 API: ${PHASE4_API_URL:-http://localhost:8003}"
-echo "Redis: ${REDIS_URL:-redis://localhost:6379/0}"
+echo "Redis configured via REDIS_URL"
 echo "Gemini model: ${GEMINI_MODEL:-gemini-2.5-flash}"
 
 if [ -z "${GEMINI_API_KEY:-}" ]; then

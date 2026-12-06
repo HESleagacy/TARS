@@ -113,7 +113,7 @@ async def lifespan(app: FastAPI):
     _phoenix_exporter = PhoenixEvalExporter()
 
     logger.info("Phase 9 Evaluation API started")
-    logger.info("Database: %s", settings.EVALUATION_DATABASE_URL)
+    logger.info("Evaluation database configured")
     logger.info("Evaluator version: %s", settings.EVALUATION_VERSION)
     logger.info("Phoenix export: %s", settings.EVALUATION_EXPORT_PHOENIX)
 
@@ -136,6 +136,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+from tars.common.security import secure_app
+secure_app(app)
 
 
 # ---------------------------------------------------------------------------

@@ -14,6 +14,7 @@ import logging
 from typing import Any, Optional
 
 import httpx
+from tars.common.security import internal_headers
 
 from ..config import settings
 
@@ -54,7 +55,7 @@ class Phase9Client:
         Returns a list of evaluation summary dicts.
         """
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/evaluations/mission/{mission_id}"
                 )
@@ -83,7 +84,7 @@ class Phase9Client:
         Returns evaluation dict or None if not found.
         """
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/evaluations/{evaluation_id}"
                 )
@@ -181,7 +182,7 @@ class Phase9Client:
         if until:
             params["until"] = until
 
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
             resp = await client.get(
                 f"{self._base_url}/api/v1/evaluations/recent",
                 params=params,

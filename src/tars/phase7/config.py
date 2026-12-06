@@ -26,7 +26,7 @@ class Settings:
     NEO4J_DATABASE: str = os.getenv("NEO4J_DATABASE", "neo4j")
 
     # Memory API server
-    MEMORY_API_HOST: str = os.getenv("MEMORY_API_HOST", "0.0.0.0")
+    MEMORY_API_HOST: str = os.getenv("MEMORY_API_HOST", "127.0.0.1")
     MEMORY_API_PORT: int = int(os.getenv("MEMORY_API_PORT", "8005"))
 
     # Upstream API URLs

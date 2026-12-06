@@ -26,7 +26,7 @@ class Settings:
     PHASE4_API_URL: str = os.getenv("PHASE4_API_URL", "http://localhost:8003")
 
     # Reasoning API server
-    REASONING_API_HOST: str = os.getenv("REASONING_API_HOST", "0.0.0.0")
+    REASONING_API_HOST: str = os.getenv("REASONING_API_HOST", "127.0.0.1")
     REASONING_API_PORT: int = int(os.getenv("REASONING_API_PORT", "8004"))
 
     # Redis key prefix

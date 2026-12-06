@@ -31,11 +31,11 @@ if [ -f .env ]; then
     set +a
 fi
 
-HOST="${STATE_API_HOST:-0.0.0.0}"
+HOST="${STATE_API_HOST:-127.0.0.1}"
 PORT="${STATE_API_PORT:-8002}"
 
 echo "=== TARS Phase 3 -- State Engine API ==="
-echo "Redis:      ${REDIS_URL:-redis://localhost:6379/0}"
+echo "Redis configured via REDIS_URL"
 echo "Phase 2:    ${PHASE2_API_URL:-http://localhost:8000}"
 echo "Listening:  http://${HOST}:${PORT}"
 echo "========================================="

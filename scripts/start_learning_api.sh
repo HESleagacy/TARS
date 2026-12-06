@@ -18,7 +18,7 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 cd "$PROJECT_DIR"
 
-HOST="${LEARNING_API_HOST:-0.0.0.0}"
+HOST="${LEARNING_API_HOST:-127.0.0.1}"
 PORT="${LEARNING_API_PORT:-8007}"
 
 echo "Starting Phase 10 Learning API on ${HOST}:${PORT}"

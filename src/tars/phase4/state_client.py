@@ -13,6 +13,7 @@ import logging
 from typing import Any, Optional
 
 import httpx
+from tars.common.security import internal_headers
 
 from .config import settings
 
@@ -65,7 +66,7 @@ class StateClient:
         cursor_from_ms = from_ms
         total_reported: int | None = None
 
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with httpx.AsyncClient(timeout=self._timeout, headers=internal_headers()) as client:
             while True:
                 params: dict[str, Any] = {
                     "from_ms": cursor_from_ms,

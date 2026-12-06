@@ -45,6 +45,8 @@ app = FastAPI(
     description="Persistence and replay layer for completed drone missions.",
     version="0.1.0",
 )
+from tars.common.security import secure_app
+secure_app(app)
 
 
 # ---------------------------------------------------------------------------
