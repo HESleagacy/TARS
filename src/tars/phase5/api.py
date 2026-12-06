@@ -180,28 +180,9 @@ async def lifespan(app: FastAPI):
 
         _incident_client = IncidentClient()
 
-        # Try to create the Gemini provider; fall back gracefully
-        try:
-            from .agent import create_reasoning_agent
-            from .provider import GeminiReasoningProvider
-
-            if settings.GEMINI_API_KEY:
-                agent = create_reasoning_agent()
-                _provider = GeminiReasoningProvider(agent)
-                logger.info("Gemini provider configured: %s", settings.GEMINI_MODEL)
-            else:
-                logger.warning(
-                    "GEMINI_API_KEY not set; Gemini provider unconfigured. "
-                    "Analysis endpoints will return configuration errors."
-                )
-                _provider = _create_unconfigured_provider()
-        except ImportError as exc:
-            logger.warning(
-                "Google ADK not available: %s. "
-                "Using unconfigured provider stub.",
-                exc,
-            )
-            _provider = _create_unconfigured_provider()
+        from .provider import GroqReasoningProvider
+        _provider = GroqReasoningProvider()
+        logger.info("Groq provider model: %s", settings.GROQ_MODEL)
 
         _service = ReasoningService(
             store=_store,
@@ -239,10 +220,10 @@ def _create_unconfigured_provider():
 # FastAPI app
 # ---------------------------------------------------------------------------
 app = FastAPI(
-    title="TARS Phase 5 -- Gemini Reasoning API",
+    title="TARS Phase 5 -- Groq Reasoning API",
     description=(
         "Advisory root-cause analysis of Phase 4 incidents "
-        "using Gemini reasoning."
+        "using Groq reasoning."
     ),
     version="0.1.0",
     lifespan=lifespan,
@@ -256,7 +237,7 @@ secure_app(app)
 # ---------------------------------------------------------------------------
 @app.get("/health", response_model=HealthResponse)
 async def health():
-    """Return API, Redis, Phase 4, Gemini, Phoenix, and Phoenix MCP readiness."""
+    """Return API, Redis, Phase 4, Groq, Phoenix, and Phoenix MCP readiness."""
     redis_ok = False
     if _store is not None:
         redis_ok = await _store.ping()
@@ -265,10 +246,10 @@ async def health():
     if _incident_client is not None:
         phase4_ok = await _incident_client.health_check()
 
-    gemini_status = "unconfigured"
+    groq_status = "unconfigured"
     if _provider is not None and hasattr(_provider, "is_configured"):
         if _provider.is_configured():
-            gemini_status = "ok"
+            groq_status = "ok"
 
     phoenix_status = await _get_phoenix_status()
     phoenix_mcp_status = await _get_phoenix_mcp_status()
@@ -277,7 +258,7 @@ async def health():
         status="ok",
         redis="ok" if redis_ok else "unavailable",
         phase4="ok" if phase4_ok else "unavailable",
-        gemini=gemini_status,
+        groq=groq_status,
         phoenix=phoenix_status,
         phoenix_mcp=phoenix_mcp_status,
     )
@@ -296,19 +277,19 @@ async def analyze_incident(
     request: AnalyzeRequest = AnalyzeRequest(),
 ):
     """
-    Analyze a Phase 4 incident through the Gemini reasoning provider.
+    Analyze a Phase 4 incident through the Groq reasoning provider.
 
     Fetches the incident from Phase 4, invokes reasoning, validates
     the output, and persists the result.
 
     When overwrite=false, returns a cached analysis if one exists,
-    even if the Gemini provider is unconfigured.
+    even if the Groq provider is unconfigured.
     """
     service = get_service()
 
     # When overwrite=false, try to return a cached analysis first.
     # This must happen before the provider configuration check so
-    # cached results are accessible even without Gemini credentials.
+    # cached results are accessible even without Groq credentials.
     if not request.overwrite:
         existing = await service.get_analysis(mission_id, incident_id)
         if existing is not None:
@@ -332,14 +313,14 @@ async def analyze_incident(
                 introspection_summary=existing.introspection_summary,
             )
 
-    # Check provider configuration only when we need to invoke Gemini
+    # Check provider configuration only when we need to invoke Groq
     if _provider is not None and hasattr(_provider, "is_configured"):
         if not _provider.is_configured():
             raise HTTPException(
                 status_code=503,
                 detail=(
-                    "Gemini reasoning provider is not configured. "
-                    "Set GEMINI_API_KEY environment variable."
+                    "Groq reasoning provider is not configured. "
+                    "Set GROQ_API_KEY environment variable."
                 ),
             )
 
@@ -380,7 +361,7 @@ async def analyze_incident(
         # Malformed model output or identifier mismatch
         raise HTTPException(
             status_code=502,
-            detail=f"Reasoning failed: {exc}",
+            detail="Reasoning output failed validation",
         )
     except Exception as exc:
         logger.error(

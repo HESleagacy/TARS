@@ -28,6 +28,7 @@ SPAN_REASONING_CACHE_LOOKUP = "reasoning.cache_lookup"
 SPAN_PHASE4_GET_INCIDENT = "phase4.get_incident"
 SPAN_REASONING_BUILD_PROMPT = "reasoning.build_prompt"
 SPAN_GEMINI_GENERATE = "gemini.generate"
+SPAN_LLM_GENERATE = "groq.generate"
 SPAN_REASONING_VALIDATE = "reasoning.validate"
 SPAN_REASONING_PERSIST = "reasoning.persist"
 
@@ -157,11 +158,11 @@ def result_attributes(
     }
 
 
-def gemini_attributes(
+def llm_attributes(
     *,
     model_name: str,
     prompt_version: str,
-    provider: str = "google",
+    provider: str = "groq",
 ) -> dict[str, str]:
     """
     Build OpenInference LLM attributes for the Gemini span.
@@ -172,3 +173,7 @@ def gemini_attributes(
         TARS_REASONING_PROMPT_VERSION: prompt_version,
         OI_OPENINFERENCE_SPAN_KIND: OI_SPAN_KIND_LLM,
     }
+
+
+# Compatibility for historical trace consumers; live providers use llm_attributes.
+gemini_attributes = llm_attributes

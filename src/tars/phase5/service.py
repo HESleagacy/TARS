@@ -15,7 +15,7 @@ Service flow:
 Phase 6 tracing:
 Each call to analyze_incident() creates a root ``reasoning.analyze`` span
 with child spans for cache lookup, incident retrieval, prompt building,
-optional introspection, Gemini invocation, validation, and persistence.
+optional introspection, Groq invocation, validation, and persistence.
 Tracing is best-effort and never changes return values or exception behavior.
 
 Phase 8 integration:
@@ -296,7 +296,7 @@ class ReasoningService:
             "Invoking reasoning provider for incident '%s'",
             incident_id,
         )
-        analysis: ReasoningAnalysis = await self._provider.analyze(incident)
+        analysis: ReasoningAnalysis = await self._provider.analyze(incident, prompt=prompt_text)
 
         # --- Validate and Build Result ---
         with tracer.start_as_current_span(

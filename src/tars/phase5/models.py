@@ -1,7 +1,7 @@
 """
 Reasoning Models
 ================
-Pydantic models for Phase 5 Gemini reasoning layer.
+Pydantic models for Phase 5 Groq reasoning layer.
 
 Defines:
 - ReasoningAnalysis: structured output from Gemini reasoning
@@ -211,7 +211,7 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     redis: str = "ok"
     phase4: str = "ok"
-    gemini: str = "ok"
+    groq: str = "ok"
     phoenix: str = "disabled"
     phoenix_mcp: str = "disabled"
 
@@ -225,7 +225,7 @@ class ReasoningProvider(Protocol):
     """
     Provider-neutral interface for reasoning execution.
 
-    Production uses the ADK Gemini provider.
+    Production uses the Groq HTTP provider.
     Tests use a deterministic fake provider.
     """
 
@@ -241,6 +241,8 @@ class ReasoningProvider(Protocol):
     async def analyze(
         self,
         incident: dict,
+        *,
+        prompt: str | None = None,
     ) -> ReasoningAnalysis:
         """
         Produce a root-cause analysis for a single Phase 4 incident.

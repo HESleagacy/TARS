@@ -1,5 +1,5 @@
 """
-Phase 5 -- Gemini Reasoning Layer
+Phase 5 -- Groq Reasoning Layer
 ==================================
 Analyzes bounded Phase 4 incidents and produces structured,
 advisory root-cause assessments and recommendations.
